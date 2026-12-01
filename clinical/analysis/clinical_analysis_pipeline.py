@@ -163,8 +163,8 @@ def clarke_error_grid(reference_glucose: np.ndarray, device_glucose: np.ndarray,
         # Zone E: clinically dangerous
         elif (ref >= 180 and dev <= 70) or (ref <= 70 and dev >= 180):
             zones[i] = 4  # E
-        # Zone D: potentially dangerous
-        elif (ref >= 240 and dev <= 70) or (ref <= 70 and dev >= 180):
+        # Zone D: failure to detect — device reads normal while reference is extreme
+        elif (ref >= 240 and 70 < dev < 180) or (ref <= 70 and 70 < dev <= 180):
             zones[i] = 3  # D
         # Zone C: overcorrection
         elif (ref >= 70 and ref <= 290 and dev >= ref + 110) or \
