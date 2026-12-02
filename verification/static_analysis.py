@@ -53,7 +53,7 @@ def analyze_file(filepath: Path) -> int:
     for i, line in enumerate(lines, 1):
         # Skip pure comments
         stripped = line.strip()
-        if stripped.startswith('//') or stripped.startswith('*'):
+        if stripped.startswith('//') or stripped.startswith('* ') or stripped.startswith('*/') or stripped == '*':
             continue
 
         # Remove inline comments for analysis
