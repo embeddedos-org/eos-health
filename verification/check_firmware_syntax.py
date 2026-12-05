@@ -33,6 +33,28 @@ WARN = 0
 # bracket inside it, for the balance counters.
 _CODE_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"' r"|'(?:\\.|[^'\\])+'" r'|//.*$')
 
+# Whole-file scan for /* */ comments. Literals and // comments are matched too,
+# only so that a "/*" inside them is stepped over rather than taken as a comment.
+# A literal may run across a backslash-newline (re.S lets \\. take the newline)
+# but not across a bare newline, so a stray quote cannot swallow later lines.
+_BLOCK_TOKEN = re.compile(
+    r'"(?:\\.|[^"\\\n])*"' r"|'(?:\\.|[^'\\\n])+'" r'|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def strip_block_comments(text: str) -> str:
+    """Return C source with every /* */ comment removed, keeping its newlines.
+
+    strip_code_line works one line at a time, so it cannot see a comment that
+    spans lines; brackets inside such a comment would be counted as code.
+
+    Example:
+        >>> strip_block_comments('a(); /* 1) x\\n 2) y */ b();')
+        'a(); \\n b();'
+    """
+    return _BLOCK_TOKEN.sub(
+        lambda m: '\n' * m.group().count('\n') if m.group().startswith('/*') else m.group(),
+        text)
+
 
 def strip_code_line(line: str) -> str:
     """Return one line of C with string/char literals emptied and // comments removed.
@@ -101,7 +123,8 @@ def check_file(filepath: Path) -> list[dict]:
 
     # Balance counting runs on logical lines: a literal continued with
     # backslash-newline is not recognisable on either physical half alone.
-    logical = join_continuations(lines)
+    # Block comments go first, since they can span lines.
+    logical = join_continuations(strip_block_comments(text).splitlines())
 
     # 1. Balanced braces
     brace_count = 0
