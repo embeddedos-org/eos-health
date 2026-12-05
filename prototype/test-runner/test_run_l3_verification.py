@@ -71,5 +71,44 @@ class SuiteChoiceTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, 2)
 
 
+class ScriptPathTest(unittest.TestCase):
+    """Suite scripts are found relative to the eos-health root, from any cwd."""
+
+    def run_firmware_suite_from(self, subdir):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            runner_dir = root / "prototype" / "test-runner"
+            runner_dir.mkdir(parents=True)
+            script = root / l3.SUITES["firmware"]["script"]
+            script.parent.mkdir(parents=True)
+            script.write_text("", encoding="utf-8")
+            done = mock.Mock(returncode=0, stdout="", stderr="")
+            cwd = os.getcwd()
+            os.chdir(root / subdir)
+            try:
+                with mock.patch.object(l3, "__file__", str(runner_dir / "run_l3_verification.py")), \
+                     mock.patch.object(l3, "generate_l3_report", return_value="report\n"), \
+                     mock.patch.object(l3.subprocess, "run", return_value=done) as run, \
+                     mock.patch.object(sys, "argv",
+                                       ["run_l3_verification.py", "--suite", "firmware"]), \
+                     contextlib.redirect_stdout(io.StringIO()), \
+                     contextlib.redirect_stderr(io.StringIO()):
+                    code = l3.main()
+            finally:
+                os.chdir(cwd)
+        return code, run, script
+
+    def test_started_from_repo_root(self):
+        # Already worked before the fix; kept so the root case cannot regress.
+        code, run, _ = self.run_firmware_suite_from(".")
+        self.assertEqual(code, 0)
+        run.assert_called_once()
+
+    def test_started_from_runner_directory(self):
+        code, run, script = self.run_firmware_suite_from("prototype/test-runner")
+        self.assertEqual(code, 0)
+        self.assertEqual(Path(run.call_args.args[0][1]), script)
+
+
 if __name__ == "__main__":
     unittest.main()
