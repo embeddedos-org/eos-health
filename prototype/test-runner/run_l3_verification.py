@@ -287,7 +287,9 @@ def main():
     for suite_key, suite_config in suites_to_run.items():
         section(f"Suite: {suite_config['name']}")
 
-        script_path = Path(suite_config["script"])
+        # Resolve against the eos-health root, which is also the subprocess's
+        # cwd below, not against wherever the runner was started from.
+        script_path = Path(__file__).parent.parent.parent / suite_config["script"]
         if not script_path.exists():
             warn(f"Script not found: {script_path}")
             suite_results[suite_config["name"]] = {
