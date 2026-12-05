@@ -214,7 +214,8 @@ def validate_power_budget(device_dir: Path, device_name: str):
                     else "No battery capacity (mAh) found in documentation")
 
         # Check for power consumption estimates
-        has_power = bool(re.search(r'\d+[\.\d]*\s*(mA|µA|uA|mW|µW)', text))
+        # (?!h): "200mAh" is the battery capacity, not a consumption figure.
+        has_power = bool(re.search(r'\d+[\.\d]*\s*(mA|µA|uA|mW|µW)(?!h)', text))
         check_issue("PASS" if has_power else "WARN", device_name, "POWER-CONSUMPTION",
                     "Power consumption estimates found" if has_power
                     else "No power consumption estimates found")
