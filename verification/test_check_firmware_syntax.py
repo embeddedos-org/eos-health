@@ -71,6 +71,23 @@ class BalanceCountTest(unittest.TestCase):
         src = 'void f(void)\n{\n    g("a"); // (note\n}\n'
         self.assertEqual(errors_for(src), [])
 
+    def test_bracket_in_single_line_block_comment(self):
+        src = 'void f(void)\n{\n    g(); /* step 1) init */\n}\n'
+        self.assertEqual(errors_for(src), [])
+
+    def test_brackets_in_multi_line_block_comment(self):
+        src = '/*\n * Returns: 1) ok  2) busy {\n */\nvoid f(void) { }\n'
+        self.assertEqual(errors_for(src), [])
+
+    def test_imbalance_next_to_block_comment_is_still_reported(self):
+        src = 'void f(void)\n{\n    /* x */ g((1);\n}\n'
+        self.assertEqual(errors_for(src), ["Unbalanced parentheses: net count = +1"])
+
+    def test_comment_opener_inside_string_or_line_comment(self):
+        # "/*" in a literal or after // starts no comment, so g( ... ) still balances.
+        src = 'void f(void)\n{\n    g("/*"); // see /* (\n    h();\n}\n'
+        self.assertEqual(errors_for(src), [])
+
 
 if __name__ == "__main__":
     unittest.main()
