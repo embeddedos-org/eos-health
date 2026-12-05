@@ -9,6 +9,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,6 +54,22 @@ class McubootHeaderTest(unittest.TestCase):
         hdr, payload = header_for(70000)
         self.assertEqual(struct.unpack_from("<I", hdr, 12)[0], 70000)
         self.assertEqual(len(payload), 70000)
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_notes_written_as_utf8(self):
+        # The notes contain SpO₂; on a non-UTF-8 locale (cp1252 on Windows) a
+        # locale-encoded write raised UnicodeEncodeError and left no notes.
+        pkg = {"device": "health-ring", "tier": "ultra", "sha256": "ab" * 32, "size": 1234}
+        with tempfile.TemporaryDirectory() as tmp, \
+             unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp)):
+            (Path(tmp) / "2.3.4").mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                eos_release.write_release_notes("2.3.4", [pkg])
+            text = (Path(tmp) / "2.3.4" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        self.assertIn("# EoS Health Firmware Release 2.3.4", text)
+        self.assertIn("SpO₂", text)
+        self.assertIn("| health-ring | ultra |", text)
 
 
 if __name__ == "__main__":
