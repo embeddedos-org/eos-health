@@ -20,6 +20,31 @@ BLE_OK = (True, [{"passed": True}])
 REL_OK = (True, {"simulated_passed": 1, "hardware_required": 0, "note": ""})
 
 
+class ReportEncodingTest(unittest.TestCase):
+    """The real report generator's output (✅, ⚠️, ₂) must reach both report files."""
+
+    def test_reports_written_as_utf8(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_file = Path(tmp) / "prototype" / "test-runner" / "run_l3_verification.py"
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch.object(l3, "__file__", str(fake_file)), \
+                     mock.patch.object(l3, "run_hil_ble_test", return_value=BLE_OK), \
+                     mock.patch.object(sys, "argv", ["run_l3_verification.py", "--suite", "ble"]), \
+                     contextlib.redirect_stdout(io.StringIO()), \
+                     contextlib.redirect_stderr(io.StringIO()):
+                    code = l3.main()
+            finally:
+                os.chdir(cwd)
+            root_report = (Path(tmp) / "L3_VERIFICATION_REPORT.md").read_text(encoding="utf-8")
+            (dated,) = (Path(tmp) / "prototype" / "test-runner" / "reports").glob("*.md")
+            dated_report = dated.read_text(encoding="utf-8")
+        self.assertEqual(code, 0)
+        self.assertIn("✅", root_report)
+        self.assertEqual(dated_report, root_report)
+
+
 class SuiteChoiceTest(unittest.TestCase):
     """--suite selection. Reports go to a temp tree; no suite script or HIL check really runs."""
 
