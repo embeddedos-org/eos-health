@@ -47,5 +47,34 @@ class DecouplingCountTest(unittest.TestCase):
         self.assertIn("Only 1 decoupling caps", result["msg"])
 
 
+def power_result(readme, check):
+    """Validate a one-README device; return the result of the given POWER-* check."""
+    before = len(vh.RESULTS)
+    with tempfile.TemporaryDirectory() as tmp:
+        dev = Path(tmp) / "dev"
+        dev.mkdir()
+        (dev / "README.md").write_text(readme, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            vh.validate_power_budget(dev, "DEV")
+    (result,) = [r for r in vh.RESULTS[before:] if r["check"] == check]
+    return result
+
+
+class PowerConsumptionTest(unittest.TestCase):
+    def test_battery_capacity_alone_is_not_consumption(self):
+        result = power_result("Battery: 200mAh Li-Po. Lasts 7 days.\n", "POWER-CONSUMPTION")
+        self.assertEqual(result["level"], "WARN")
+
+    def test_battery_capacity_still_found(self):
+        result = power_result("Battery: 200mAh Li-Po. Lasts 7 days.\n", "POWER-BATTERY")
+        self.assertEqual(result["level"], "PASS")
+
+    def test_consumption_figures_found(self):
+        for text in ("Active: 4.2 mA", "Sleep 8uA", "Sleep 8 µA", "Radio 12mW", "Idle 30 µW",
+                     "Battery 200 mAh, average draw 1.5 mA"):
+            with self.subTest(text=text):
+                self.assertEqual(power_result(text, "POWER-CONSUMPTION")["level"], "PASS")
+
+
 if __name__ == "__main__":
     unittest.main()
