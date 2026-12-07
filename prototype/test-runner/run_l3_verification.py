@@ -376,12 +376,13 @@ def main():
     eos_root = Path(__file__).parent.parent.parent
     full_report_path = eos_root / report_path
     full_report_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(full_report_path, 'w') as f:
+    # The report holds ✅/⚠️ and SpO₂; don't depend on the locale's encoding.
+    with open(full_report_path, 'w', encoding='utf-8') as f:
         f.write(report_content)
 
     # Also write to root as L3_VERIFICATION_REPORT.md
     root_report = eos_root / "L3_VERIFICATION_REPORT.md"
-    with open(root_report, 'w') as f:
+    with open(root_report, 'w', encoding='utf-8') as f:
         f.write(report_content)
 
     ok(f"Report saved: {full_report_path}")
