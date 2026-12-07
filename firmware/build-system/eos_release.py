@@ -280,7 +280,8 @@ def build_firmware(device: str, tier: str, version: str) -> Path | None:
 def write_release_notes(version: str, packages: list[dict]) -> None:
     """Write RELEASE_NOTES.md for this version."""
     notes_path = RELEASE_DIR / version / "RELEASE_NOTES.md"
-    with open(notes_path, "w") as f:
+    # The notes contain SpO₂ and VO₂max; don't depend on the locale's encoding.
+    with open(notes_path, "w", encoding="utf-8") as f:
         f.write(f"# EoS Health Firmware Release {version}\n\n")
         f.write(f"**Date:** {datetime.now(timezone.utc).strftime('%Y-%m-%d')}\n\n")
         f.write("## Packages\n\n")
