@@ -71,6 +71,16 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn("SpO₂", text)
         self.assertIn("| health-ring | ultra |", text)
 
+    def test_changelog_names_this_release(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp)):
+            (Path(tmp) / "2.3.4").mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                eos_release.write_release_notes("2.3.4", [])
+            text = (Path(tmp) / "2.3.4" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        self.assertIn("- Production release v2.3.4\n", text)
+        self.assertNotIn("v1.0.0", text)
+
 
 if __name__ == "__main__":
     unittest.main()

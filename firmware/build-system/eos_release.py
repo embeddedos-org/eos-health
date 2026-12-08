@@ -290,7 +290,7 @@ def write_release_notes(version: str, packages: list[dict]) -> None:
         for pkg in packages:
             f.write(f"| {pkg['device']} | {pkg['tier']} | `{pkg['sha256'][:16]}...` | {pkg['size']:,} B |\n")
         f.write("\n## Changelog\n\n")
-        f.write("- Production release v1.0.0\n")
+        f.write(f"- Production release v{version}\n")
         f.write("- All 4 devices: OTA, power management, crash recovery, data buffering\n")
         f.write("- Health algorithms: ECG/AFib, SpO₂, HbA1c, glucose, HRV, VO₂max\n")
         f.write("- HEALTH-BAND Neuro: sEMG 8-channel, EDA, TENS controller\n")
