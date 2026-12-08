@@ -506,7 +506,8 @@ def run_ppkii_profile(device_type: str, serial_number: str, duration_hours: int 
 
             elapsed = time.time() - start_time
             if int(elapsed) % 3600 == 0 and elapsed > 0:
-                avg_ua = sum(samples[-36000:]) / len(samples[-36000:]) if samples else 0
+                last_hour = samples[-100_000 * 3600:]  # 100 kHz x 3600 s
+                avg_ua = sum(last_hour) / len(last_hour) if samples else 0
                 print(f"  {elapsed/3600:.0f}h: avg={avg_ua:.1f} µA")
 
         ppk2.stop_measuring()
