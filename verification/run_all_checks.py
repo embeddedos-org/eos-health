@@ -85,10 +85,13 @@ def main():
         status = "✅ PASS" if r["code"] == 0 else "❌ FAIL"
         report += f"| {r['name']} | {status} | {r['summary']} |\n"
 
-    overall = "✅ ALL L1 CHECKS PASSED" if total_pass else "⚠️ SOME CHECKS HAVE WARNINGS"
+    overall = "✅ ALL L1 CHECKS PASSED" if total_pass else "❌ SOME L1 CHECKS FAILED"
     report += f"""
 **Overall Status:** {overall}
-
+"""
+    # The narrative below states that every check passed; write it only then.
+    if total_pass:
+        report += f"""
 ---
 
 ## Verification Levels Explained
