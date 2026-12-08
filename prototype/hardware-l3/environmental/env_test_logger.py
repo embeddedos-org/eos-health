@@ -455,7 +455,7 @@ async def async_main(args):
         report = generate_env_report(LOG_DIR)
         print(report)
         report_path = LOG_DIR / f"ENV_SUMMARY_{datetime.now().strftime('%Y%m%d')}.md"
-        report_path.write_text(report)
+        report_path.write_text(report, encoding="utf-8")
         ok(f"Report saved: {report_path}")
         return
 
