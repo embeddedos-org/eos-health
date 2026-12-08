@@ -482,6 +482,20 @@ async def calibrate_semg(calibrator: BLECalibrator, db: CalibrationDB,
 
 
 # ── Main Calibration Flow ─────────────────────────────────────────────────────
+def _section_passed(result) -> bool:
+    """True when every pass flag in one calibration result is true.
+
+    The procedures report their checks under different keys ("passed",
+    "offset_passed", "noise_passed", "uniformity_passed", "slope_passed",
+    "linearity_passed"), so every one of them counts. A plain bool (the
+    NVM write) is taken as is.
+    """
+    if not isinstance(result, dict):
+        return bool(result)
+    return all(bool(v) for k, v in result.items()
+               if k == "passed" or k.endswith("_passed"))
+
+
 async def run_calibration(device_type: str, address: str, serial: str,
                            full: bool = False) -> dict:
     """Run complete factory calibration for one unit."""
@@ -535,10 +549,7 @@ async def run_calibration(device_type: str, address: str, serial: str,
         cal_results["nvm_write"] = True
 
     # Determine overall pass/fail
-    all_passed = all(
-        r.get("passed", r.get("offset_passed", True)) if isinstance(r, dict) else r
-        for r in cal_results.values()
-    )
+    all_passed = all(_section_passed(r) for r in cal_results.values())
 
     db.save_test_result(serial, "Factory Calibration",
                         all_passed, json.dumps(cal_results))
