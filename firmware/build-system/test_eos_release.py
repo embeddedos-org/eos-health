@@ -56,6 +56,33 @@ class McubootHeaderTest(unittest.TestCase):
         self.assertEqual(len(payload), 70000)
 
 
+class McubootSlotSizeTest(unittest.TestCase):
+    SLOT = 0x38000  # health-ring / health-lab base tier
+
+    def run_header(self, size):
+        with tempfile.TemporaryDirectory() as tmp:
+            fw = Path(tmp) / "fw.bin"
+            fw.write_bytes(b"\xAA" * size)
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = eos_release.add_mcuboot_header(fw, "1.0.0", self.SLOT)
+            written = sorted(p.name for p in Path(tmp).iterdir())
+        return out, written
+
+    def test_image_larger_than_slot_is_refused(self):
+        out, written = self.run_header(0x40000)
+        self.assertIsNone(out)
+        self.assertEqual(written, ["fw.bin"])
+
+    def test_image_that_exactly_fills_slot_is_accepted(self):
+        out, written = self.run_header(self.SLOT - eos_release.IMG_HDR_SIZE)
+        self.assertIsNotNone(out)
+        self.assertIn("fw.mcuboot.bin", written)
+
+    def test_one_byte_over_is_refused(self):
+        out, _ = self.run_header(self.SLOT - eos_release.IMG_HDR_SIZE + 1)
+        self.assertIsNone(out)
+
+
 class ReleaseNotesTest(unittest.TestCase):
     def test_notes_written_as_utf8(self):
         # The notes contain SpO₂; on a non-UTF-8 locale (cp1252 on Windows) a
