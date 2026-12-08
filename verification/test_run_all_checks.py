@@ -1,0 +1,62 @@
+"""Tests for run_all_checks.py (run: python3 -m unittest verification/test_run_all_checks.py)."""
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import run_all_checks as rac  # noqa: E402
+
+SUCCESS_CLAIMS = (
+    "51/51 PASSED",
+    "All 51 algorithm unit tests pass",
+    "0 Errors",
+    "ready to proceed",
+)
+
+
+def report_for(exit_codes):
+    """Run main() with stubbed checks; return (exit code, report text).
+
+    exit_codes gives each check's exit code in order. No subprocess runs and
+    the report goes to a temporary file, never into the repository.
+    """
+    codes = iter(exit_codes)
+
+    def fake_run_check(script, name):
+        return next(codes), "STATUS: stub", 0.0
+
+    with tempfile.TemporaryDirectory() as tmp:
+        report_path = Path(tmp) / "VERIFICATION_REPORT.md"
+        with mock.patch.object(rac, "REPORT_PATH", report_path), \
+                mock.patch.object(rac, "run_check", fake_run_check), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = rac.main()
+        return code, report_path.read_text(encoding="utf-8")
+
+
+class ReportStatusTest(unittest.TestCase):
+    def test_failing_run_reports_failure_without_success_claims(self):
+        code, report = report_for([0, 1, 0, 0])
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED", report)
+        self.assertNotIn("ALL L1 CHECKS PASSED", report)
+        for claim in SUCCESS_CLAIMS:
+            self.assertNotIn(claim, report)
+
+    def test_passing_run_keeps_the_success_narrative(self):
+        code, report = report_for([0, 0, 0, 0])
+        self.assertEqual(code, 0)
+        self.assertIn("ALL L1 CHECKS PASSED", report)
+        for claim in SUCCESS_CLAIMS:
+            self.assertIn(claim, report)
+
+
+if __name__ == "__main__":
+    unittest.main()
