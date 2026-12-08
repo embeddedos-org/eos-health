@@ -123,10 +123,18 @@ def sign_firmware(binary_path: Path, key: "Ed25519PrivateKey") -> bytes:
 MCUBOOT_MAGIC = 0x96F3B83D
 IMG_HDR_SIZE  = 32
 
-def add_mcuboot_header(binary_path: Path, version: str, slot_size: int) -> Path:
-    """Prepend MCUboot image header to firmware binary."""
+def add_mcuboot_header(binary_path: Path, version: str, slot_size: int) -> Path | None:
+    """Prepend MCUboot image header to firmware binary.
+
+    Returns None, writing nothing, if header + image cannot fit in slot_size.
+    """
     with open(binary_path, "rb") as f:
         firmware = f.read()
+
+    if IMG_HDR_SIZE + len(firmware) > slot_size:
+        print(f"  [ERROR] Image {IMG_HDR_SIZE + len(firmware):#x} B "
+              f"(header + firmware) exceeds slot {slot_size:#x} B")
+        return None
 
     major, minor, patch = (int(x) for x in version.split("."))
     build_num = int(time.time()) & 0xFFFFFFFF
@@ -360,6 +368,9 @@ def main():
         if isinstance(slot_size, dict):
             slot_size = slot_size.get(tier, list(slot_size.values())[0])
         mcuboot_bin = add_mcuboot_header(bin_path, args.version, slot_size)
+        if not mcuboot_bin:
+            print(f"  [SKIP] Image does not fit its slot for {device}/{tier}")
+            continue
 
         # Sign
         signature = None
