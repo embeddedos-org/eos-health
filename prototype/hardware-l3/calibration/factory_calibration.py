@@ -140,17 +140,23 @@ class CalibrationDB:
         return {"unit": unit, "calibrations": cals, "tests": tests}
 
     def get_production_summary(self) -> list:
+        # Count each table on its own: joining both to units in one query
+        # pairs every calibration row with every test row of the unit, so
+        # each count came out multiplied by the size of the other table.
         return self.conn.execute("""
             SELECT u.serial_number, u.device_type, u.manufacture_date,
                    u.firmware_version, u.status,
-                   COUNT(c.id) as cal_count,
-                   SUM(CASE WHEN c.passed=0 THEN 1 ELSE 0 END) as cal_failures,
-                   COUNT(t.id) as test_count,
-                   SUM(CASE WHEN t.passed=0 THEN 1 ELSE 0 END) as test_failures
+                   (SELECT COUNT(*) FROM calibrations c
+                     WHERE c.serial_number = u.serial_number) as cal_count,
+                   (SELECT COUNT(*) FROM calibrations c
+                     WHERE c.serial_number = u.serial_number
+                       AND c.passed = 0) as cal_failures,
+                   (SELECT COUNT(*) FROM test_results t
+                     WHERE t.serial_number = u.serial_number) as test_count,
+                   (SELECT COUNT(*) FROM test_results t
+                     WHERE t.serial_number = u.serial_number
+                       AND t.passed = 0) as test_failures
             FROM units u
-            LEFT JOIN calibrations c ON u.serial_number = c.serial_number
-            LEFT JOIN test_results t ON u.serial_number = t.serial_number
-            GROUP BY u.serial_number
             ORDER BY u.created_at DESC
         """).fetchall()
 
