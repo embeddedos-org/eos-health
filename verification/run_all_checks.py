@@ -17,9 +17,12 @@ REPORT_PATH = VERIFICATION_DIR.parent / "VERIFICATION_REPORT.md"
 def run_check(script: str, name: str) -> tuple[int, str]:
     """Run a verification script and return (exit_code, output)."""
     start = time.time()
+    # The checks print ✅/⚠️. Into a pipe a child writes the locale's encoding
+    # (cp1252 on Windows) and crashes on them; -X utf8 makes it write UTF-8,
+    # and the output is decoded as UTF-8 to match.
     result = subprocess.run(
-        [sys.executable, str(VERIFICATION_DIR / script)],
-        capture_output=True, text=True,
+        [sys.executable, "-X", "utf8", str(VERIFICATION_DIR / script)],
+        capture_output=True, text=True, encoding="utf-8",
         cwd=str(VERIFICATION_DIR.parent)
     )
     elapsed = time.time() - start
