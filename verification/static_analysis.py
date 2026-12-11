@@ -69,6 +69,7 @@ def analyze_file(filepath: Path) -> int:
             # Check if next 5 lines have NULL check
             next_block = '\n'.join(lines[i:min(i+5, len(lines))])
             if f'if ({var}' not in next_block and f'if(!{var}' not in next_block and \
+               f'if (!{var}' not in next_block and \
                f'if ({var} ==' not in next_block and f'NULL' not in next_block[:100]:
                 add_issue("WARN", fname, i, "NULL-001",
                           f"malloc result '{var}' not checked for NULL before use")
@@ -111,6 +112,7 @@ def analyze_file(filepath: Path) -> int:
             context = '\n'.join(lines[max(0, i-8):i])
             if divisor not in ('2', '3', '4', '8', '10', '100', '1000') and \
                f'if ({divisor}' not in context and \
+               f'if (!{divisor}' not in context and f'if(!{divisor}' not in context and \
                f'if ({divisor} ==' not in context and \
                f'if ({divisor} >' not in context and \
                f'assert({divisor}' not in context and \
