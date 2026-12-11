@@ -150,8 +150,14 @@ def analyze_file(filepath: Path) -> int:
            '#' not in code and 'printf' not in code:
             num = magic.group(1)
             if int(num, 16 if num.startswith('0x') else 10) > 9999:
-                # Only flag in algorithm files
-                if 'algorithm' in str(filepath) or 'health' in str(filepath):
+                # Only flag in algorithm files. Match on the path below
+                # firmware/, so the checkout folder (e.g. "eos-health") does
+                # not put every file in scope.
+                try:
+                    scope = str(filepath.relative_to(FIRMWARE_ROOT))
+                except ValueError:
+                    scope = str(filepath)
+                if 'algorithm' in scope or 'health' in scope:
                     add_issue("WARN", fname, i, "MAG-001",
                               f"Magic number {num} in health algorithm — use named constant")
                     issue_count += 1
