@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 VERIFICATION_DIR = Path(__file__).parent
 REPORT_PATH = VERIFICATION_DIR.parent / "VERIFICATION_REPORT.md"
@@ -67,7 +67,7 @@ def main():
             total_pass = False
 
     # ── Generate Markdown Report ─────────────────────────────────────────────
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     report = f"""# EoS Health — L1 Design Verification Report
 
 **Generated:** {now}

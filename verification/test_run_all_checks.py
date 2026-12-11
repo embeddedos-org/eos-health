@@ -58,5 +58,21 @@ class ReportStatusTest(unittest.TestCase):
             self.assertIn(claim, report)
 
 
+class _ClockAtUtcPlus930(rac.datetime):
+    """A clock on a UTC+09:30 host: local 09:30 is 00:00 UTC."""
+
+    @classmethod
+    def now(cls, tz=None):
+        utc = rac.datetime(2026, 1, 1, 0, 0, 0, tzinfo=rac.timezone.utc)
+        return utc.astimezone(tz) if tz is not None else rac.datetime(2026, 1, 1, 9, 30, 0)
+
+
+class ReportTimestampTest(unittest.TestCase):
+    def test_generated_time_labelled_utc_is_utc(self):
+        with mock.patch.object(rac, "datetime", _ClockAtUtcPlus930):
+            _, report = report_for([0, 0, 0, 0])
+        self.assertIn("**Generated:** 2026-01-01 00:00:00 UTC", report)
+
+
 if __name__ == "__main__":
     unittest.main()
