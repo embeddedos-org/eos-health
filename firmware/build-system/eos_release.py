@@ -272,8 +272,8 @@ def build_firmware(device: str, tier: str, version: str) -> Path | None:
 
     bin_path = build_path / f"{device}-{version}.bin"
     if not bin_path.exists():
-        # Try to find the binary
-        bins = list(build_path.glob("*.bin"))
+        # Try to find the binary, skipping images this script already headered
+        bins = [b for b in build_path.glob("*.bin") if not b.name.endswith(".mcuboot.bin")]
         if bins:
             bin_path = bins[0]
         else:
@@ -349,9 +349,9 @@ def main():
         if args.sign_only and args.bin:
             bin_path = Path(args.bin)
         elif args.no_build:
-            # Look for existing binary
+            # Look for existing binary, skipping images this script already headered
             build_path = BUILD_DIR / device / tier
-            bins = list(build_path.glob("*.bin"))
+            bins = [b for b in build_path.glob("*.bin") if not b.name.endswith(".mcuboot.bin")]
             bin_path = bins[0] if bins else None
             if not bin_path:
                 print(f"  [SKIP] No binary found for {device}/{tier}")
