@@ -41,6 +41,23 @@ def report_for(exit_codes):
         return code, report_path.read_text(encoding="utf-8")
 
 
+class RunCheckOutputTest(unittest.TestCase):
+    """run_check() on a real child that prints the emoji the checks use."""
+
+    def test_passing_check_that_prints_emoji_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vdir = Path(tmp) / "verification"
+            vdir.mkdir()
+            (vdir / "chk.py").write_text(
+                'print("\\u2705 RESULTS: 3 PASS  |  \\u26a0\\ufe0f 0 WARNINGS")\n',
+                encoding="utf-8")
+            with mock.patch.object(rac, "VERIFICATION_DIR", vdir), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code, output, _ = rac.run_check("chk.py", "stub")
+        self.assertEqual(code, 0, output)
+        self.assertIn("✅ RESULTS: 3 PASS", output)
+
+
 class ReportStatusTest(unittest.TestCase):
     def test_failing_run_reports_failure_without_success_claims(self):
         code, report = report_for([0, 1, 0, 0])
