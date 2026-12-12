@@ -140,17 +140,23 @@ class CalibrationDB:
         return {"unit": unit, "calibrations": cals, "tests": tests}
 
     def get_production_summary(self) -> list:
+        # Count each table on its own: joining both to units in one query
+        # pairs every calibration row with every test row of the unit, so
+        # each count came out multiplied by the size of the other table.
         return self.conn.execute("""
             SELECT u.serial_number, u.device_type, u.manufacture_date,
                    u.firmware_version, u.status,
-                   COUNT(c.id) as cal_count,
-                   SUM(CASE WHEN c.passed=0 THEN 1 ELSE 0 END) as cal_failures,
-                   COUNT(t.id) as test_count,
-                   SUM(CASE WHEN t.passed=0 THEN 1 ELSE 0 END) as test_failures
+                   (SELECT COUNT(*) FROM calibrations c
+                     WHERE c.serial_number = u.serial_number) as cal_count,
+                   (SELECT COUNT(*) FROM calibrations c
+                     WHERE c.serial_number = u.serial_number
+                       AND c.passed = 0) as cal_failures,
+                   (SELECT COUNT(*) FROM test_results t
+                     WHERE t.serial_number = u.serial_number) as test_count,
+                   (SELECT COUNT(*) FROM test_results t
+                     WHERE t.serial_number = u.serial_number
+                       AND t.passed = 0) as test_failures
             FROM units u
-            LEFT JOIN calibrations c ON u.serial_number = c.serial_number
-            LEFT JOIN test_results t ON u.serial_number = t.serial_number
-            GROUP BY u.serial_number
             ORDER BY u.created_at DESC
         """).fetchall()
 
@@ -482,6 +488,20 @@ async def calibrate_semg(calibrator: BLECalibrator, db: CalibrationDB,
 
 
 # ── Main Calibration Flow ─────────────────────────────────────────────────────
+def _section_passed(result) -> bool:
+    """True when every pass flag in one calibration result is true.
+
+    The procedures report their checks under different keys ("passed",
+    "offset_passed", "noise_passed", "uniformity_passed", "slope_passed",
+    "linearity_passed"), so every one of them counts. A plain bool (the
+    NVM write) is taken as is.
+    """
+    if not isinstance(result, dict):
+        return bool(result)
+    return all(bool(v) for k, v in result.items()
+               if k == "passed" or k.endswith("_passed"))
+
+
 async def run_calibration(device_type: str, address: str, serial: str,
                            full: bool = False) -> dict:
     """Run complete factory calibration for one unit."""
@@ -535,10 +555,7 @@ async def run_calibration(device_type: str, address: str, serial: str,
         cal_results["nvm_write"] = True
 
     # Determine overall pass/fail
-    all_passed = all(
-        r.get("passed", r.get("offset_passed", True)) if isinstance(r, dict) else r
-        for r in cal_results.values()
-    )
+    all_passed = all(_section_passed(r) for r in cal_results.values())
 
     db.save_test_result(serial, "Factory Calibration",
                         all_passed, json.dumps(cal_results))

@@ -1,256 +1,230 @@
-# EoS Health — Unified Health Monitoring Ecosystem
+# EoS Health
 
-> **Patent Pending** — HEALTH-KEY ULTRA: U.S. App. No. 64/073,334 (May 23, 2026) · HEALTH-BAND Neuro: U.S. App. No. 64/076,078 (May 27, 2026)
+Design, firmware, and documentation mono-repo for four wearable health-monitoring devices (HEALTH-KEY ULTRA, HEALTH-BAND Neuro, HEALTH-RING, HEALTH-LAB) and their companion apps.
 
-**EoS Health** is an open-hardware, open-firmware wearable health monitoring ecosystem developed by [Srikanth Patchava](https://github.com/srikanth-patchava) under the [Embedded Operating Systems Research Foundation](https://embeddedos-org.github.io). This mono-repo consolidates all four health devices, the Single Health Hub mobile app, shared firmware, academic publications, patent filings, and the EB-1A evidence portfolio.
+> **Patent Pending** — HEALTH-KEY ULTRA: U.S. App. No. 64/073,334 (May 23, 2026) · HEALTH-BAND Neuro: U.S. App. No. 64/076,078 (May 27, 2026). See [Patent portfolio](#patent-portfolio).
+
+EoS Health is developed by [Srikanth Patchava](https://github.com/srikanth-patchava) under the [EmbeddedOS (EoS) Research Foundation](https://embeddedos-org.github.io).
 
 ---
 
-## The Four-Device Ecosystem
+## Status
 
-Together, these four devices cover **~95% of all clinically relevant health metrics** using just hardware you wear or carry.
+**Experimental, pre-prototype.** Nothing in this repository is a medical device, and none of it has been built as hardware, clinically tested, cleared, or certified. Do not use any code or design here for diagnosis or treatment.
 
-| Device | Form Factor | Key Capabilities | Patent Status |
-|---|---|---|---|
-| [**HEALTH-KEY ULTRA**](devices/health-key-ultra/) | USB-C pendrive | ECG, SpO₂, BAC breath, HR, temp, UV, IMU, USB-C pass-through | ✅ Patent Pending — 64/073,334 |
-| [**HEALTH-BAND Neuro**](devices/health-band-neuro/) | Wristband | sEMG gesture control, TENS therapy, BAC breath, ECG, SpO₂, HR | ✅ Patent Pending — 64/076,078 |
-| [**HEALTH-RING**](devices/health-ring/) | Titanium finger ring | ECG (AFib), SpO₂, HbA1c, cuffless BP, HRV, sleep stages, stress | 📋 Provisional target: 2026 Q3 — EOS-2026-003 |
-| [**HEALTH-LAB**](devices/health-lab/) | Flexible biosensor patch | Glucose, lactate, cortisol, Na⁺, K⁺, uric acid, pH — 14-day wear | 📋 Provisional target: 2026 Q3 — EOS-2026-004 |
+| Area | State in this repository |
+|---|---|
+| Hardware | KiCad schematics exist for HEALTH-RING and HEALTH-LAB only. The HEALTH-KEY ULTRA and HEALTH-BAND Neuro hardware folders hold design notes and empty placeholders (schematic/PCB/BOM folders contain only `.gitkeep`). No prototype has been assembled. |
+| Device firmware | Not buildable into a device image. The four `firmware/<device>/src/main/main.c` files are Zephyr application sketches that include headers which are not in the repo. `devices/health-band-neuro/firmware` refuses to configure its ELF because 19 required files (18 sources plus the linker script) were never committed; CI checks that this gap stays visible. |
+| Shared firmware modules | C sources for BLE manager, OTA, power, crash recovery, data buffer, provisioning and health algorithms (ECG, SpO₂, blood pressure, glucose, sensor fusion) under `firmware/shared/`. `firmware/build-system/` lists them in an nRF5 SDK build, but CI does not build them for a target and no target build is recorded in the repo. `sensor-drivers/`, `tflite-runtime/` and `ebuild/` are empty placeholders. |
+| Host unit tests | Run in CI on Ubuntu with plain gcc/CMake: HEALTH-BAND Neuro signal-processing tests (sEMG gesture, GPS NMEA, ECG/HRV, EEG filter) and a shared-constants guard. |
+| Mobile app (Single Health Hub) | Specification only. `apps/mobile/` contains architecture, pairing-flow and UI documents; `src/`, `android/` and `ios/` are empty. |
+| Web app | React 19 + tRPC 11 + Express 4 app in `apps/web/`, built from a Manus web-app template. Device data comes from a server-side WebSocket simulator (`server/simulation.ts`), not from real hardware. |
+| Other apps | Small prototypes: Python desktop packages and a PWA for HEALTH-KEY ULTRA and HEALTH-BAND Neuro, and a HEALTH-KEY ULTRA browser extension. |
+| Simulation / verification | Python models (ECG front end, PPG/SpO₂, power budget, signal integrity) and L1 static checks. These are design aids, not substitutes for bench or clinical testing. |
+| Regulatory / clinical | Draft planning documents (FDA pathway notes, FCC, HIPAA, ISO 13485, IEC 60601, ISO 10993, EU MDR, IRB protocol, consent form). No submission has been made and no certification is held. |
+
+Open gaps are tracked in [TODO.md](TODO.md) and [PRODUCT_MATURITY_ROADMAP.md](PRODUCT_MATURITY_ROADMAP.md). Note that the maturity roadmap marks some pillars "Complete" that the table above shows are not yet buildable; treat the code as the authority.
+
+---
+
+## The four devices
+
+Capabilities below are **design targets** taken from each device's README and design documents. None has been measured on hardware.
+
+| Device | Form factor | Target sensing / functions | Target MCU | Repo contents |
+|---|---|---|---|---|
+| [HEALTH-KEY ULTRA](devices/health-key-ultra/) | USB-C key | ECG, SpO₂, heart rate, breath alcohol, temperature, UV, IMU, USB-C pass-through | nRF52840 | Design notes, patent material, firmware sketch, browser extension, desktop/PWA prototypes |
+| [HEALTH-BAND Neuro](devices/health-band-neuro/) | Wristband | sEMG gesture input, TENS, ECG, SpO₂, heart rate, breath alcohol | nRF52840 | Design notes, patent filing package, partial firmware with host tests, desktop/PWA prototypes |
+| [HEALTH-RING](devices/health-ring/) | Finger ring (base and Ultra tiers) | ECG, SpO₂, HRV, sleep, cuffless blood pressure, HbA1c estimate (research) | nRF52833 / nRF52840 | KiCad schematic, eBuild config, provisional patent draft, firmware sketch |
+| [HEALTH-LAB](devices/health-lab/) | Flexible biosensor patch (base and Ultra tiers) | Glucose, lactate, cortisol, electrolytes, pH (research) | nRF52833 / nRF52840 | KiCad schematic, eBuild config, provisional patent draft, firmware sketch |
+
+Planned data flow (not implemented end to end):
 
 ```
 HEALTH-KEY ULTRA ──┐
-HEALTH-BAND Neuro ──┤── BLE 5.3 / USB-C ──► Single Health Hub App
-HEALTH-RING ───────┤                              │
-HEALTH-LAB ────────┘                    ┌─────────┴──────────┐
-                                        │  Digital Twin       │
-                                        │  AI Food Camera     │
-                                        │  Doctor Dashboard   │
-                                        │  Deficiency Alerts  │
-                                        └────────────────────┘
+HEALTH-BAND Neuro ─┤── BLE / USB-C ──► Single Health Hub app (spec) ──► EoS Health web app
+HEALTH-RING ───────┤
+HEALTH-LAB ────────┘
 ```
 
 ---
 
-## Repository Structure
+## What is in the repository
 
-```
-eos-health/
-├── devices/
-│   ├── health-key-ultra/          ← HEALTH-KEY ULTRA hardware, firmware, patent, docs
-│   │   ├── hardware/              ← PCB (KiCad), CAD, EE schematics, BOM, datasheets
-│   │   ├── firmware/              ← nRF52840 firmware source
-│   │   ├── patent/                ← USPTO filings, CIP strategy, figures
-│   │   ├── academic/              ← journal, white paper, conference paper, thesis
-│   │   ├── roadmap/               ← 5-phase product roadmap
-│   │   ├── eb1a/                  ← EB-1A evidence (cross-reference)
-│   │   └── PATENT_STATUS.md       ← Official filing status
-│   │
-│   ├── health-band-neuro/         ← HEALTH-BAND Neuro hardware, firmware, patent, docs
-│   │   ├── hardware/              ← Core PCB + Strap FPCB (KiCad), CAD, BOM
-│   │   ├── firmware/              ← nRF52840 firmware + TFLite gesture model
-│   │   ├── patent/                ← USPTO filings, figures, filing package ZIP
-│   │   ├── academic/              ← journal, white paper, conference paper, thesis
-│   │   ├── roadmap/               ← 5-phase product roadmap
-│   │   ├── eb1a/                  ← EB-1A evidence master documents
-│   │   └── PATENT_STATUS.md       ← Official filing status
-│   │
-│   ├── health-ring/               ← HEALTH-RING (base + Ultra tiers)
-│   │   ├── hardware/              ← Flex PCB (KiCad), BOM, architecture docs
-│   │   ├── firmware/              ← nRF52833/nRF52840 ring firmware (eBuild)
-│   │   ├── patent/                ← Provisional patent EOS-2026-003
-│   │   └── PATENT_STATUS.md       ← Filing status + prior art differentiation
-│   │
-│   └── health-lab/                ← HEALTH-LAB wearable biosensor patch (base + Ultra)
-│       ├── hardware/              ← Flex PCB (KiCad), NEBA electrode array, BOM
-│       ├── firmware/              ← nRF52833/nRF52840 patch firmware (eBuild)
-│       ├── patent/                ← Provisional patent EOS-2026-004
-│       └── PATENT_STATUS.md       ← Filing status + prior art differentiation
-│
-├── apps/
-│   ├── mobile/                    ← Single Health Hub — React Native (iOS + Android)
-│   │   ├── src/                   ← App source code
-│   │   ├── android/               ← Android-specific config
-│   │   ├── ios/                   ← iOS-specific config
-│   │   └── docs/                  ← Architecture, BLE GATT profiles, UI design
-│   │
-│   ├── web/                       ← EoS Health web companion app (React + tRPC)
-│   └── desktop/                   ← Desktop app (future)
-│
-├── firmware/
-│   ├── shared/                    ← Shared across all devices
-│   │   ├── ble-stack/             ← BLE 5.3 GATT service definitions
-│   │   ├── sensor-drivers/        ← MAX30001, MAX30205, LSM6DSO, BME688 drivers
-│   │   ├── tflite-runtime/        ← TensorFlow Lite Micro runtime + gesture models
-│   │   └── ebuild/                ← eBuild toolchain configuration
-│   ├── health-key-ultra/          ← Device-specific firmware config
-│   ├── health-band-neuro/         ← Device-specific firmware config
-│   ├── health-ring/               ← Device-specific firmware config
-│   └── health-lab/                ← Device-specific firmware config
-│
-├── academic/                      ← Shared academic publications
-│   ├── journal/                   ← IEEE JBHI journal papers
-│   ├── white-paper/               ← Technical white papers (Zenodo)
-│   ├── conference-paper/          ← IEEE EMBC conference papers
-│   ├── thesis/                    ← PhD/MS thesis chapters
-│   ├── preprint/                  ← TechRxiv, arXiv submission guides
-│   └── citations/                 ← BibTeX, APA, IEEE citation formats
-│
-├── patent/
-│   ├── health-key-ultra/          ← All HEALTH-KEY ULTRA patent documents + receipts
-│   └── health-band-neuro/         ← All HEALTH-BAND Neuro patent documents + receipts
-│
-├── eb1a/                          ← EB-1A Extraordinary Ability visa evidence portfolio
-│   ├── README.md                  ← Criteria status table + action plan
-│   ├── EB1A_Evidence_Portfolio_Master.md
-│   ├── Personal_Statement.md
-│   ├── Recommendation_Letter_Templates.md
-│   ├── Media_Coverage_and_Press_Release.md
-│   └── Peer_Review_and_Judging_Evidence.md
-│
-├── branding/                      ← EoS Health logos, design system, media
-├── docs/                          ← API docs, developer guide, architecture
-└── roadmap/                       ← Unified ecosystem roadmap
-```
+- **Host-testable signal processing** for HEALTH-BAND Neuro: sEMG gesture classification, ECG/HRV, EEG filtering and GPS NMEA parsing, with Unity-based tests (`devices/health-band-neuro/firmware/`, `firmware/health-band-neuro/`).
+- **Shared firmware modules** in `firmware/shared/`: BLE manager, OTA manager, power manager, crash recovery, ring-buffer data store, provisioning/crypto, and algorithm sources for ECG, SpO₂, blood pressure, glucose and sensor fusion. The data-buffer and provisioning modules have Zephyr ztest suites.
+- **Release tooling**: `firmware/build-system/` holds a CMake build (expects the nRF5 SDK 17.1.0 via `NRF5_SDK_PATH`) and `eos_release.py` with its tests.
+- **L1 verification scripts** in `verification/`: firmware syntax/structure checks, static analysis, hardware/BOM validation, and Python re-implementations of the health algorithms tested against known inputs.
+- **Simulations** in `simulation/`, with results summarised in [L2_SIMULATION_REPORT.md](L2_SIMULATION_REPORT.md).
+- **Prototype bring-up tooling** in `prototype/` (J-Link flashing, BLE commissioning, calibration, environmental logging, L3 test runner). It has not been used on real hardware; [L3_VERIFICATION_REPORT.md](L3_VERIFICATION_REPORT.md) was produced in simulation mode.
+- **API definition and SDKs**: an OpenAPI spec ([api/openapi/eos-health-api.yaml](api/openapi/eos-health-api.yaml)) with JavaScript/TypeScript, Python and Swift client SDKs in `api/sdks/`.
+- **Clinical analysis scripts** in `clinical/analysis/` (analysis pipeline with a `--demo` mode that uses synthetic data, plotting, and a Clarke error-grid test). No device has been built, so the files in `clinical/analysis/results/` are not device measurements or clinical study results; treat them as demo output.
+- **Documents**: patent filings, academic paper drafts, regulatory planning, roadmaps and branding.
 
 ---
 
-## Patent Portfolio
+## Where it fits in EoS
 
-| Device | Application No. | Filed | Priority Date | Non-Provisional Deadline |
-|---|---|---|---|---|
-| **HEALTH-KEY ULTRA** | 64/073,334 | May 23, 2026 | May 23, 2026 | **May 23, 2027** |
-| **HEALTH-BAND Neuro** | 64/076,078 | May 27, 2026 | May 27, 2026 | **May 27, 2027** |
-| **HEALTH-RING** | EOS-2026-003 | 2026 Q3 (target) | 2026 Q3 | 2027 Q3 |
-| **HEALTH-LAB** | EOS-2026-004 | 2026 Q3 (target) | 2026 Q3 | 2027 Q3 |
-
-All applications filed by **Srikanth Patchava** (individual inventor) with affiliation to the **Embedded Operating Systems Research Foundation**. Entity status: Micro Entity.
+eos-health is in the **domain and products** tier of the EoS repository architecture: an application-level collection of wearable-health products that builds on the lower EoS layers and is not part of the core platform's critical path. It is separate from `eos-healthd`, the system health-monitoring service in the core OS.
 
 ---
 
-## Shared Hardware Platform
+## Quick start
 
-Both HEALTH-KEY ULTRA and HEALTH-BAND Neuro are built on the same core silicon:
+Requirements for the host checks: CMake 3.20+, a C compiler, and Python 3. No vendor SDK or hardware is needed.
 
-| Component | Part | Role |
-|---|---|---|
-| **MCU + BLE** | Nordic nRF52840 | Cortex-M4F @ 64 MHz, BLE 5.3, 1 MB Flash, 256 KB RAM |
-| **Biometric AFE** | Maxim MAX30001 | ECG + BioZ, 18-bit ADC, 512 Hz |
-| **Optical sensor** | Maxim MAX30102 | PPG, SpO₂, HR |
-| **Temperature** | Maxim MAX30205 | ±0.1°C accuracy |
-| **IMU** | ST LSM6DSO | 6-axis, 6.5 µA ODR |
-| **Gas sensor** | Bosch BME688 | VOC, BAC, humidity, pressure |
-| **Build system** | eBuild | EmbeddedOS unified build toolchain |
-
----
-
-## Single Health Hub Mobile App
-
-The mobile app (`apps/mobile/`) is a **single React Native application** that connects to all four devices simultaneously over BLE 5.3. It auto-detects which devices are paired and activates the corresponding feature modules.
-
-| Feature | Source Device |
-|---|---|
-| ECG + arrhythmia detection | HEALTH-KEY ULTRA or HEALTH-BAND Neuro |
-| SpO₂ continuous monitoring | Any device |
-| BAC breath analysis | HEALTH-KEY ULTRA or HEALTH-BAND Neuro |
-| Gesture control (TV, phone, smart home) | HEALTH-BAND Neuro |
-| TENS therapy sessions | HEALTH-BAND Neuro |
-| Sleep stages + HRV | HEALTH-RING |
-| Blood glucose (CGM) | HEALTH-LAB |
-| Electrolytes + hydration | HEALTH-LAB |
-| AI food camera + nutrition | App (camera) |
-| Digital twin health score | All devices combined |
-| Doctor dashboard sharing | All devices combined |
-
----
-
-## Quick Start
+### Host firmware unit tests (same trees as CI)
 
 ```bash
-# Clone this repo
 git clone https://github.com/embeddedos-org/eos-health.git
 cd eos-health
 
-# Mobile app
-cd apps/mobile && npm install && npx expo start
+# HEALTH-BAND Neuro, devices tree (4 tests)
+cmake -S devices/health-band-neuro/firmware -B build/band-devices
+cmake --build build/band-devices
+ctest --test-dir build/band-devices --output-on-failure --no-tests=error
 
-# Web companion app
-cd apps/web && pnpm install && pnpm dev
+# HEALTH-BAND Neuro, firmware tree (2 tests)
+cmake -S firmware/health-band-neuro/tests -B build/band-firmware
+cmake --build build/band-firmware
+ctest --test-dir build/band-firmware --output-on-failure --no-tests=error
 
-# Firmware (HEALTH-BAND Neuro)
-cd devices/health-band-neuro/firmware
-# See firmware/FLASHING_GUIDE.md for J-Link SWD / USB DFU / BLE OTA instructions
+# Shared firmware constants guard (1 test)
+cmake -S firmware/shared/tests -B build/shared
+cmake --build build/shared
+ctest --test-dir build/shared --output-on-failure --no-tests=error
+```
+
+Configuring the devices tree prints a warning listing the 19 missing firmware files. That is expected; the host tests still build.
+
+The CI workflow ([.github/workflows/firmware-test.yml](.github/workflows/firmware-test.yml)) runs the same three trees with Ninja and checks the exact test counts.
+
+### L1 verification scripts
+
+```bash
+python3 verification/check_firmware_syntax.py
+python3 verification/test_algorithms.py
+python3 verification/static_analysis.py
+python3 verification/validate_hardware.py
+
+# Unit tests for the verification tooling itself
+cd verification && python3 -m unittest test_check_firmware_syntax test_run_l2_verification \
+  test_run_all_checks test_validate_hardware test_static_analysis_magic_scope
+```
+
+`python3 verification/run_all_checks.py` runs the four checks together and **overwrites** [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md).
+
+The scripts report warnings that need review; passing them does not mean the firmware builds or that any medical claim is validated.
+
+### Web app
+
+```bash
+cd apps/web
+pnpm install
+pnpm dev      # development server
+pnpm test     # vitest
+pnpm check    # TypeScript type check
+```
+
+The server needs a database and Manus OAuth settings; see [apps/web/README.md](apps/web/README.md).
+
+### Not available yet
+
+- **Mobile app:** there is no app source, so there is nothing to install or run.
+- **Device firmware images:** see [Status](#status). Ring and patch eBuild configs are in `devices/health-ring/firmware/ebuild.config` and `devices/health-lab/firmware/ebuild.config`. The HEALTH-BAND Neuro flashing procedure is documented in [devices/health-band-neuro/firmware/FLASHING_GUIDE.md](devices/health-band-neuro/firmware/FLASHING_GUIDE.md) for when an image exists.
+- **Zephyr ztest suites** (`firmware/shared/data-buffer/tests`, `firmware/shared/provisioning/tests`) need a Zephyr installation (`ZEPHYR_BASE`); see [docs/CONTRIBUTING-zephyr.md](docs/CONTRIBUTING-zephyr.md).
+
+---
+
+## Repository layout
+
+```
+eos-health/
+├── devices/            Per-device design notes, hardware, firmware, patent, academic, roadmap material
+├── firmware/
+│   ├── shared/         Shared modules (BLE, OTA, power, crash recovery, data buffer, provisioning, algorithms)
+│   ├── health-*/       Per-device firmware entry points (sketches) and HEALTH-BAND Neuro algorithms/tests
+│   └── build-system/   nRF5 SDK CMake build and release tooling
+├── apps/
+│   ├── web/            React + tRPC web app (simulated device data)
+│   ├── mobile/         Single Health Hub specification (no source yet)
+│   ├── web-app/        PWA prototypes
+│   ├── desktop-app/    Python desktop prototypes
+│   └── browser-extension/  HEALTH-KEY ULTRA browser extension
+├── api/                OpenAPI spec, API docs page, JS/Python/Swift SDKs
+├── verification/       L1 static checks and algorithm tests
+├── simulation/         Python circuit, power, signal-integrity and sensor models
+├── prototype/          Bring-up, calibration and L3 test tooling
+├── clinical/           IRB protocol draft, consent form, analysis scripts
+├── regulatory/         Regulatory planning documents (drafts)
+├── patent/             Patent filings and figures
+├── academic/           Paper and white-paper drafts, citations
+├── docs/               Developer docs, wiki snapshot, images
+├── roadmap/, branding/, legal/, eb1a/
+└── .ai/, AGENTS.md, CLAUDE.md, QUALITY.md, TESTING.md, VERIFY.md   Contributor and agent rules
 ```
 
 ---
 
-## Academic Publications
+## Documentation
 
-All papers are ready to submit. See `academic/` for full documents.
-
-| Platform | Document | Status |
-|---|---|---|
-| **Zenodo (CERN)** | White paper + patent spec | ⚡ Submit now |
-| **TechRxiv (IEEE)** | Journal paper | ⚡ Submit now |
-| **ResearchGate** | White paper | ⚡ Submit now |
-| **Academia.edu** | White paper | ⚡ Submit now |
-| **LinkedIn Article** | Press release | ⚡ Publish now |
-| **Rock Health** | Press release | ⚡ Submit now |
-
----
-
-## Regulatory Compliance
-
-The `regulatory/` directory contains the complete regulatory compliance package for all four devices across seven frameworks. All documentation is submission-ready; physical testing and formal submissions are the next steps.
-
-| Framework | Documents | Status |
-|---|---|---|
-| **FDA** | 510(k) pre-submissions (KEY ULTRA, BAND Neuro); De Novo packages (RING, LAB) | ✅ Documentation complete |
-| **FCC** | Part 15 §15.247 authorization checklist for all 4 BLE devices | ✅ Documentation complete |
-| **HIPAA** | Risk analysis, BAA template, privacy notice, breach response plan | ✅ Documentation complete |
-| **FTC** | Health claim substantiation matrix, required disclaimers, marketing review | ✅ Documentation complete |
-| **NIST CSF 2.0** | Full GV/ID/PR/DE/RS/RC control mapping, SBOM, FDA 2023 alignment | ✅ Documentation complete |
-| **ISO 13485** | QMS procedures, risk management, CAPA, design controls | ✅ Documentation complete |
-| **IEC 60601** | Safety testing checklist (-1, -1-2 EMC, -1-6 usability, -1-11 home, -2-10 TENS) | ✅ Documentation complete |
-| **Clinical Validation** | IRB protocols, ClinicalTrials.gov registration, 10 study SOPs, SAP templates | ✅ Documentation complete |
-
-**Estimated total regulatory investment:** $1.8M–$4.5M across all 4 devices  
-**Critical path to first commercial sale:** 18–24 months (HEALTH-KEY ULTRA via 510(k))
-
-See [`regulatory/master/MASTER_REGULATORY_SUBMISSION_CHECKLIST.md`](regulatory/master/MASTER_REGULATORY_SUBMISSION_CHECKLIST.md) for the consolidated timeline, cost estimates, and critical path analysis.
+| Topic | Location |
+|---|---|
+| Documentation index | [docs/README.md](docs/README.md) |
+| Wiki snapshot | [docs/wiki/Home.md](docs/wiki/Home.md), [Getting started](docs/wiki/Getting-Started.md) |
+| Zephyr development setup | [docs/CONTRIBUTING-zephyr.md](docs/CONTRIBUTING-zephyr.md) |
+| Device READMEs | [HEALTH-KEY ULTRA](devices/health-key-ultra/README.md), [HEALTH-BAND Neuro](devices/health-band-neuro/README.md), [HEALTH-RING](devices/health-ring/README.md), [HEALTH-LAB](devices/health-lab/README.md) |
+| Mobile app specification | [apps/mobile/README.md](apps/mobile/README.md), [HEALTH_HUB_ARCHITECTURE.md](apps/mobile/HEALTH_HUB_ARCHITECTURE.md), [PAIRING_FLOW_SPECIFICATION.md](apps/mobile/PAIRING_FLOW_SPECIFICATION.md) |
+| API | [api/openapi/eos-health-api.yaml](api/openapi/eos-health-api.yaml) |
+| Verification and simulation reports | [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md), [L2_SIMULATION_REPORT.md](L2_SIMULATION_REPORT.md), [L3_VERIFICATION_REPORT.md](L3_VERIFICATION_REPORT.md) |
+| Reliability test specifications | [docs/RELIABILITY_SPECIFICATIONS.md](docs/RELIABILITY_SPECIFICATIONS.md) |
+| Regulatory planning | [regulatory/master/MASTER_REGULATORY_SUBMISSION_CHECKLIST.md](regulatory/master/MASTER_REGULATORY_SUBMISSION_CHECKLIST.md) |
+| Roadmaps | [roadmap/README.md](roadmap/README.md), [PRODUCT_MATURITY_ROADMAP.md](PRODUCT_MATURITY_ROADMAP.md), [TODO.md](TODO.md) |
 
 ---
 
-## EB-1A Extraordinary Ability Visa
+## Patent portfolio
 
-The `eb1a/` folder contains a complete evidence portfolio for the EB-1A self-petition (Form I-140). See [eb1a/README.md](eb1a/README.md) for the criteria status table and action plan.
+| Device | Application / docket | Filed | Non-provisional deadline |
+|---|---|---|---|
+| HEALTH-KEY ULTRA | U.S. App. No. 64/073,334 (provisional) | May 23, 2026 | May 23, 2027 |
+| HEALTH-BAND Neuro | U.S. App. No. 64/076,078 (provisional) | May 27, 2026 | May 27, 2027 |
+| HEALTH-RING | Docket EOS-2026-003 | Provisional drafted; not yet filed per [PATENT_STATUS.md](devices/health-ring/PATENT_STATUS.md) | — |
+| HEALTH-LAB | Docket EOS-2026-004 | Provisional drafted; not yet filed per [PATENT_STATUS.md](devices/health-lab/PATENT_STATUS.md) | — |
 
-**Current status: 4 of 10 criteria met (minimum 3 required)**
+Inventor: Srikanth Patchava, with affiliation to the EmbeddedOS (EoS) Research Foundation. Filing details: [devices/health-key-ultra/PATENT_STATUS.md](devices/health-key-ultra/PATENT_STATUS.md), [devices/health-band-neuro/PATENT_STATUS.md](devices/health-band-neuro/PATENT_STATUS.md), and [patent/](patent/).
 
 ---
 
-## Related Repositories
+## Related repositories
 
 | Repository | Purpose |
 |---|---|
-| [HealthKey-Ulta](https://github.com/embeddedos-org/HealthKey-Ulta) | HEALTH-KEY ULTRA — original device repo (patent history preserved) |
-| [HEALTH-BAND-Neuro](https://github.com/embeddedos-org/HEALTH-BAND-Neuro) | HEALTH-BAND Neuro — original device repo (patent history preserved) |
-| [eCAD-Hardware-Products](https://github.com/embeddedos-org/eCAD-Hardware-Products) | Legacy CAD designs (superseded by health-ring/ and health-lab/ in this repo) |
-| [embeddedos-org.github.io](https://github.com/embeddedos-org/embeddedos-org.github.io) | Company website |
+| [eCAD-Hardware-Products](https://github.com/embeddedos-org/eCAD-Hardware-Products) | Earlier CAD designs; HEALTH-RING and HEALTH-LAB in this repo supersede them |
+| [embeddedos-org.github.io](https://github.com/embeddedos-org/embeddedos-org.github.io) | EoS website |
+
+---
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) for the repository rules, and [TESTING.md](TESTING.md) and [VERIFY.md](VERIFY.md) before claiming a change works. Pull requests use [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and must close an issue in this repository with a keyword such as `Fixes #123`. Security-sensitive changes follow [SECURITY-STANDARDS.md](SECURITY-STANDARDS.md).
+
+Do not commit patient or participant data, credentials, signing keys, build output or downloaded SDKs.
 
 ---
 
 ## License
 
-Hardware designs: [CERN Open Hardware Licence v2](https://ohwr.org/cern_ohl_s_v2.txt)
-Firmware and software: [Apache 2.0](LICENSE)
-Documentation: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+MIT License, Copyright (c) 2024-2026 EmbeddedOS (EoS) Research Foundation. See [LICENSE](LICENSE).
+
+Some design documents mention CERN-OHL-S v2 for hardware; no separate hardware license file is included, so [LICENSE](LICENSE) is the license that applies to this repository.
 
 ---
 
 ## Author
 
 **Srikanth Patchava**
-Founder, Embedded Operating Systems Research Foundation
-📧 srikanth.patchava@outlook.com
-🌐 [embeddedos-org.github.io](https://embeddedos-org.github.io)
-🔬 [Academia.edu](https://independent.academia.edu/SrikanthPatchava)
+Founder, EmbeddedOS (EoS) Research Foundation
+srikanth.patchava@outlook.com
+[embeddedos-org.github.io](https://embeddedos-org.github.io) · [Academia.edu](https://independent.academia.edu/SrikanthPatchava)

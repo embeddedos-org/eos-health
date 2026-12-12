@@ -123,10 +123,18 @@ def sign_firmware(binary_path: Path, key: "Ed25519PrivateKey") -> bytes:
 MCUBOOT_MAGIC = 0x96F3B83D
 IMG_HDR_SIZE  = 32
 
-def add_mcuboot_header(binary_path: Path, version: str, slot_size: int) -> Path:
-    """Prepend MCUboot image header to firmware binary."""
+def add_mcuboot_header(binary_path: Path, version: str, slot_size: int) -> Path | None:
+    """Prepend MCUboot image header to firmware binary.
+
+    Returns None, writing nothing, if header + image cannot fit in slot_size.
+    """
     with open(binary_path, "rb") as f:
         firmware = f.read()
+
+    if IMG_HDR_SIZE + len(firmware) > slot_size:
+        print(f"  [ERROR] Image {IMG_HDR_SIZE + len(firmware):#x} B "
+              f"(header + firmware) exceeds slot {slot_size:#x} B")
+        return None
 
     major, minor, patch = (int(x) for x in version.split("."))
     build_num = int(time.time()) & 0xFFFFFFFF
@@ -264,8 +272,8 @@ def build_firmware(device: str, tier: str, version: str) -> Path | None:
 
     bin_path = build_path / f"{device}-{version}.bin"
     if not bin_path.exists():
-        # Try to find the binary
-        bins = list(build_path.glob("*.bin"))
+        # Try to find the binary, skipping images this script already headered
+        bins = [b for b in build_path.glob("*.bin") if not b.name.endswith(".mcuboot.bin")]
         if bins:
             bin_path = bins[0]
         else:
@@ -290,7 +298,7 @@ def write_release_notes(version: str, packages: list[dict]) -> None:
         for pkg in packages:
             f.write(f"| {pkg['device']} | {pkg['tier']} | `{pkg['sha256'][:16]}...` | {pkg['size']:,} B |\n")
         f.write("\n## Changelog\n\n")
-        f.write("- Production release v1.0.0\n")
+        f.write(f"- Production release v{version}\n")
         f.write("- All 4 devices: OTA, power management, crash recovery, data buffering\n")
         f.write("- Health algorithms: ECG/AFib, SpO₂, HbA1c, glucose, HRV, VO₂max\n")
         f.write("- HEALTH-BAND Neuro: sEMG 8-channel, EDA, TENS controller\n")
@@ -341,9 +349,9 @@ def main():
         if args.sign_only and args.bin:
             bin_path = Path(args.bin)
         elif args.no_build:
-            # Look for existing binary
+            # Look for existing binary, skipping images this script already headered
             build_path = BUILD_DIR / device / tier
-            bins = list(build_path.glob("*.bin"))
+            bins = [b for b in build_path.glob("*.bin") if not b.name.endswith(".mcuboot.bin")]
             bin_path = bins[0] if bins else None
             if not bin_path:
                 print(f"  [SKIP] No binary found for {device}/{tier}")
@@ -360,6 +368,9 @@ def main():
         if isinstance(slot_size, dict):
             slot_size = slot_size.get(tier, list(slot_size.values())[0])
         mcuboot_bin = add_mcuboot_header(bin_path, args.version, slot_size)
+        if not mcuboot_bin:
+            print(f"  [SKIP] Image does not fit its slot for {device}/{tier}")
+            continue
 
         # Sign
         signature = None

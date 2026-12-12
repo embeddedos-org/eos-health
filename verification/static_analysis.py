@@ -69,6 +69,7 @@ def analyze_file(filepath: Path) -> int:
             # Check if next 5 lines have NULL check
             next_block = '\n'.join(lines[i:min(i+5, len(lines))])
             if f'if ({var}' not in next_block and f'if(!{var}' not in next_block and \
+               f'if (!{var}' not in next_block and \
                f'if ({var} ==' not in next_block and f'NULL' not in next_block[:100]:
                 add_issue("WARN", fname, i, "NULL-001",
                           f"malloc result '{var}' not checked for NULL before use")
@@ -111,6 +112,7 @@ def analyze_file(filepath: Path) -> int:
             context = '\n'.join(lines[max(0, i-8):i])
             if divisor not in ('2', '3', '4', '8', '10', '100', '1000') and \
                f'if ({divisor}' not in context and \
+               f'if (!{divisor}' not in context and f'if(!{divisor}' not in context and \
                f'if ({divisor} ==' not in context and \
                f'if ({divisor} >' not in context and \
                f'assert({divisor}' not in context and \
@@ -148,8 +150,14 @@ def analyze_file(filepath: Path) -> int:
            '#' not in code and 'printf' not in code:
             num = magic.group(1)
             if int(num, 16 if num.startswith('0x') else 10) > 9999:
-                # Only flag in algorithm files
-                if 'algorithm' in str(filepath) or 'health' in str(filepath):
+                # Only flag in algorithm files. Match on the path below
+                # firmware/, so the checkout folder (e.g. "eos-health") does
+                # not put every file in scope.
+                try:
+                    scope = str(filepath.relative_to(FIRMWARE_ROOT))
+                except ValueError:
+                    scope = str(filepath)
+                if 'algorithm' in scope or 'health' in scope:
                     add_issue("WARN", fname, i, "MAG-001",
                               f"Magic number {num} in health algorithm — use named constant")
                     issue_count += 1

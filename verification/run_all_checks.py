@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 VERIFICATION_DIR = Path(__file__).parent
 REPORT_PATH = VERIFICATION_DIR.parent / "VERIFICATION_REPORT.md"
@@ -17,9 +17,12 @@ REPORT_PATH = VERIFICATION_DIR.parent / "VERIFICATION_REPORT.md"
 def run_check(script: str, name: str) -> tuple[int, str]:
     """Run a verification script and return (exit_code, output)."""
     start = time.time()
+    # The checks print ✅/⚠️. Into a pipe a child writes the locale's encoding
+    # (cp1252 on Windows) and crashes on them; -X utf8 makes it write UTF-8,
+    # and the output is decoded as UTF-8 to match.
     result = subprocess.run(
-        [sys.executable, str(VERIFICATION_DIR / script)],
-        capture_output=True, text=True,
+        [sys.executable, "-X", "utf8", str(VERIFICATION_DIR / script)],
+        capture_output=True, text=True, encoding="utf-8",
         cwd=str(VERIFICATION_DIR.parent)
     )
     elapsed = time.time() - start
@@ -67,7 +70,7 @@ def main():
             total_pass = False
 
     # ── Generate Markdown Report ─────────────────────────────────────────────
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     report = f"""# EoS Health — L1 Design Verification Report
 
 **Generated:** {now}
@@ -85,10 +88,13 @@ def main():
         status = "✅ PASS" if r["code"] == 0 else "❌ FAIL"
         report += f"| {r['name']} | {status} | {r['summary']} |\n"
 
-    overall = "✅ ALL L1 CHECKS PASSED" if total_pass else "⚠️ SOME CHECKS HAVE WARNINGS"
+    overall = "✅ ALL L1 CHECKS PASSED" if total_pass else "❌ SOME L1 CHECKS FAILED"
     report += f"""
 **Overall Status:** {overall}
-
+"""
+    # The narrative below states that every check passed; write it only then.
+    if total_pass:
+        report += f"""
 ---
 
 ## Verification Levels Explained

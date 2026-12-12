@@ -135,5 +135,33 @@ class ScriptPathTest(unittest.TestCase):
         self.assertEqual(Path(run.call_args.args[0][1]), script)
 
 
+class ReportDirTest(unittest.TestCase):
+    """Reports go under the eos-health root; nothing is created in the cwd."""
+
+    def test_no_report_folder_in_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            elsewhere = Path(tmp) / "elsewhere"
+            elsewhere.mkdir(parents=True)
+            fake_file = root / "prototype" / "test-runner" / "run_l3_verification.py"
+            cwd = os.getcwd()
+            os.chdir(elsewhere)
+            try:
+                with mock.patch.object(l3, "__file__", str(fake_file)), \
+                     mock.patch.object(l3, "run_hil_ble_test", return_value=BLE_OK), \
+                     mock.patch.object(l3, "generate_l3_report", return_value="report\n"), \
+                     mock.patch.object(sys, "argv", ["run_l3_verification.py", "--suite", "ble"]), \
+                     contextlib.redirect_stdout(io.StringIO()), \
+                     contextlib.redirect_stderr(io.StringIO()):
+                    code = l3.main()
+            finally:
+                os.chdir(cwd)
+            in_cwd = sorted(p.name for p in elsewhere.iterdir())
+            dated = list((root / "prototype" / "test-runner" / "reports").glob("*.md"))
+        self.assertEqual(code, 0)
+        self.assertEqual(in_cwd, [])
+        self.assertEqual(len(dated), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
