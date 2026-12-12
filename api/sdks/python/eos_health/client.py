@@ -265,7 +265,8 @@ class EosHealthClient:
         """Exchange authorization code for token and return authenticated client."""
         if not HAS_REQUESTS:
             raise ImportError("requests package required: pip install requests")
-        resp = requests.post(f"{BASE_URL}/oauth/token", data={
+        base_url = SANDBOX_URL if kwargs.get("sandbox") else BASE_URL
+        resp = requests.post(f"{base_url}/oauth/token", data={
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": redirect_uri,
