@@ -569,7 +569,16 @@ def main():
     eos_root = Path(__file__).parent.parent.parent.parent
 
     if args.ppkii:
-        run_ppkii_profile(args.device, f"EOS-{DEVICE_CODES.get(args.device, 'UNK')}-{args.unit:04d}",
+        # PPKII profiles one physical board in series with its battery, so "all"
+        # has no meaning here. Reject it rather than coercing it to a serial for
+        # a device that does not exist (SECURITY-STANDARDS.md: reject, do not coerce).
+        if args.device not in DEVICE_CODES:
+            parser.error(
+                f"--ppkii profiles a single device and cannot be combined with "
+                f"--device {args.device}; choose one of: "
+                + ", ".join(sorted(DEVICE_CODES))
+            )
+        run_ppkii_profile(args.device, f"EOS-{DEVICE_CODES[args.device]}-{args.unit:04d}",
                           args.duration)
         return
 
