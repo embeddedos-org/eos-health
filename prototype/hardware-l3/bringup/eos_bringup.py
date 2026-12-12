@@ -88,6 +88,14 @@ DEVICES = {
     },
 }
 
+# Device code used in serial numbers: EOS-<DEVICE_CODE>-...
+DEVICE_CODES = {
+    "health-key-ultra":  "KEY",
+    "health-band-neuro": "BND",
+    "health-ring":       "RNG",
+    "health-lab":        "LAB",
+}
+
 # ── Colors ────────────────────────────────────────────────────────────────────
 GREEN = "\033[92m"; RED = "\033[91m"; YELLOW = "\033[93m"
 BLUE  = "\033[94m"; BOLD = "\033[1m"; NC = "\033[0m"
@@ -297,13 +305,7 @@ def step_provisioning(result: BringUpResult, device_cfg: dict, unit_number: int)
     import secrets
 
     # Generate serial number: EOS-<DEVICE_CODE>-<YYYYMMDD>-<UNIT>
-    device_codes = {
-        "health-key-ultra":  "KEY",
-        "health-band-neuro": "BND",
-        "health-ring":       "RNG",
-        "health-lab":        "LAB",
-    }
-    code = device_codes.get(result.device_type, "UNK")
+    code = DEVICE_CODES.get(result.device_type, "UNK")
     date_str = datetime.now().strftime("%Y%m%d")
     serial = f"EOS-{code}-{date_str}-{unit_number:04d}"
     result.serial_number = serial
@@ -567,7 +569,16 @@ def main():
     eos_root = Path(__file__).parent.parent.parent.parent
 
     if args.ppkii:
-        run_ppkii_profile(args.device, f"EOS-{args.device[:3].upper()}-{args.unit:04d}",
+        # PPKII profiles one physical board in series with its battery, so "all"
+        # has no meaning here. Reject it rather than coercing it to a serial for
+        # a device that does not exist (SECURITY-STANDARDS.md: reject, do not coerce).
+        if args.device not in DEVICE_CODES:
+            parser.error(
+                f"--ppkii profiles a single device and cannot be combined with "
+                f"--device {args.device}; choose one of: "
+                + ", ".join(sorted(DEVICE_CODES))
+            )
+        run_ppkii_profile(args.device, f"EOS-{DEVICE_CODES[args.device]}-{args.unit:04d}",
                           args.duration)
         return
 
