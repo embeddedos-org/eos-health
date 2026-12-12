@@ -201,7 +201,7 @@ Inventor: Srikanth Patchava, with affiliation to the EmbeddedOS (EoS) Research F
 
 | Repository | Purpose |
 |---|---|
-| [eCAD-Hardware-Products](https://github.com/embeddedos-org/eCAD-Hardware-Products) | Earlier CAD designs; HEALTH-RING and HEALTH-LAB in this repo supersede them |
+| [ePhysicalAI-PCB-Hardware-Designs](https://github.com/embeddedos-org/ePhysicalAI-PCB-Hardware-Designs) | Earlier CAD designs; HEALTH-RING and HEALTH-LAB in this repo supersede them |
 | [embeddedos-org.github.io](https://github.com/embeddedos-org/embeddedos-org.github.io) | EoS website |
 
 ---
