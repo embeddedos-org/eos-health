@@ -361,7 +361,7 @@ class BLEHardwareTest:
             while time.time() < end_time:
                 await asyncio.sleep(60)
                 elapsed = (time.time() - start) / 60
-                pdr = (1 - lost_packets / max(packet_count, 1)) * 100
+                pdr = packet_count / max(packet_count + lost_packets, 1) * 100
                 print(f"  {elapsed:.0f}min: packets={packet_count}, "
                       f"lost={lost_packets}, PDR={pdr:.1f}%, reconnects={reconnects}")
 
@@ -372,7 +372,8 @@ class BLEHardwareTest:
 
             await self.client.stop_notify(CHAR_ECG_UUID)
 
-            pdr = (1 - lost_packets / max(packet_count, 1)) * 100
+            # Delivery ratio = received / sent, where sent = received + lost.
+            pdr = packet_count / max(packet_count + lost_packets, 1) * 100
             stability_ok = pdr >= 99.0 and reconnects <= 2
 
             self.add_result("Connection Stability", stability_ok,
