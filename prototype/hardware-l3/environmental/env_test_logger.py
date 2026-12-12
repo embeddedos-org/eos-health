@@ -472,7 +472,14 @@ async def async_main(args):
         print(f"Unknown test: {args.test}")
         sys.exit(1)
 
-    log = await test_map[args.test](args.device, args.addr or "00:00:00:00:00:00", serial)
+    # --cycles applies to the cycling tests only; when it is omitted each test
+    # keeps its own default (thermal 10, flex 10000).
+    test_kwargs = {}
+    if args.test in ("thermal", "flex") and args.cycles is not None:
+        test_kwargs["n_cycles"] = args.cycles
+
+    log = await test_map[args.test](args.device, args.addr or "00:00:00:00:00:00", serial,
+                                    **test_kwargs)
 
     # Save log
     log_path = LOG_DIR / f"{serial}_{args.test}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
@@ -492,8 +499,9 @@ def main():
                         default="health-ring")
     parser.add_argument("--addr", type=str, help="BLE device address")
     parser.add_argument("--serial", type=str, help="Unit serial number")
-    parser.add_argument("--cycles", type=int, default=10,
-                        help="Number of thermal/flex cycles")
+    parser.add_argument("--cycles", type=int, default=None,
+                        help="Number of thermal/flex cycles "
+                             "(default: 10 for thermal, 10000 for flex)")
     parser.add_argument("--report", action="store_true", help="Generate summary report")
     args = parser.parse_args()
 
