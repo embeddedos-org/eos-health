@@ -24,13 +24,15 @@ SUCCESS_CLAIMS = (
 def report_for(exit_codes):
     """Run main() with stubbed checks; return (exit code, report text).
 
-    exit_codes gives each check's exit code in order. No subprocess runs and
-    the report goes to a temporary file, never into the repository.
+    exit_codes gives the leading checks' exit codes in order; any check
+    beyond the end of the list is treated as passing, so these tests do not
+    have to be updated whenever a check is added to the suite. No subprocess
+    runs and the report goes to a temporary file, never into the repository.
     """
     codes = iter(exit_codes)
 
     def fake_run_check(script, name):
-        return next(codes), "STATUS: stub", 0.0
+        return next(codes, 0), "STATUS: stub", 0.0
 
     with tempfile.TemporaryDirectory() as tmp:
         report_path = Path(tmp) / "VERIFICATION_REPORT.md"

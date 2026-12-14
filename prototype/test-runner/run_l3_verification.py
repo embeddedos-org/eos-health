@@ -54,6 +54,12 @@ SUITES = {
         "args": [],
         "timeout": 60,
     },
+    "vo2max": {
+        "name": "VO2max Age-Factor Regression Tests",
+        "script": "verification/test_vo2max_model.py",
+        "args": [],
+        "timeout": 60,
+    },
     "sensor": {
         "name": "Sensor Validation Suite",
         "script": "prototype/sensor-validation/sensor_validation_suite.py",
