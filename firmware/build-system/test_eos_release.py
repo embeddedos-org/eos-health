@@ -56,6 +56,80 @@ class McubootHeaderTest(unittest.TestCase):
         self.assertEqual(len(payload), 70000)
 
 
+class McubootSlotSizeTest(unittest.TestCase):
+    SLOT = 0x38000  # health-ring / health-lab base tier
+
+    def run_header(self, size):
+        with tempfile.TemporaryDirectory() as tmp:
+            fw = Path(tmp) / "fw.bin"
+            fw.write_bytes(b"\xAA" * size)
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = eos_release.add_mcuboot_header(fw, "1.0.0", self.SLOT)
+            written = sorted(p.name for p in Path(tmp).iterdir())
+        return out, written
+
+    def test_image_larger_than_slot_is_refused(self):
+        out, written = self.run_header(0x40000)
+        self.assertIsNone(out)
+        self.assertEqual(written, ["fw.bin"])
+
+    def test_image_that_exactly_fills_slot_is_accepted(self):
+        out, written = self.run_header(self.SLOT - eos_release.IMG_HDR_SIZE)
+        self.assertIsNotNone(out)
+        self.assertIn("fw.mcuboot.bin", written)
+
+    def test_one_byte_over_is_refused(self):
+        out, _ = self.run_header(self.SLOT - eos_release.IMG_HDR_SIZE + 1)
+        self.assertIsNone(out)
+
+
+class BinarySearchSkipsHeaderedImageTest(unittest.TestCase):
+    """A previous run leaves <name>.mcuboot.bin next to the raw image; the
+    fallback search must never pick it, or the image gets a second header."""
+
+    @staticmethod
+    def headered_first_glob(path, pattern, _real_glob=Path.glob):
+        # Directory order is unspecified (unsorted on Linux): list the stale
+        # headered image first so the outcome does not depend on the OS.
+        return sorted(_real_glob(path, pattern),
+                      key=lambda p: not p.name.endswith(".mcuboot.bin"))
+
+    def make_build_dir(self, tmp):
+        build_path = Path(tmp) / "health-ring" / "default"
+        build_path.mkdir(parents=True)
+        (build_path / "zephyr.bin").write_bytes(b"\xAA" * 16)
+        (build_path / "zephyr.mcuboot.bin").write_bytes(b"\xBB" * 48)
+        return build_path
+
+    def test_build_fallback_picks_raw_image(self):
+        ok = unittest.mock.Mock(returncode=0, stderr="")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_build_dir(tmp)
+            with unittest.mock.patch.object(eos_release, "BUILD_DIR", Path(tmp)), \
+                 unittest.mock.patch.object(eos_release.subprocess, "run", return_value=ok), \
+                 unittest.mock.patch.object(Path, "glob", self.headered_first_glob), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                bin_path = eos_release.build_firmware("health-ring", "default", "1.0.0")
+        self.assertEqual(bin_path.name, "zephyr.bin")
+
+    def test_no_build_picks_raw_image(self):
+        argv = ["eos_release.py", "--device", "health-ring", "--version", "1.0.0", "--no-build"]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_build_dir(tmp)
+            # Refuse the header so main() stops right after choosing the binary.
+            header = unittest.mock.Mock(return_value=None)
+            with unittest.mock.patch.object(eos_release, "BUILD_DIR", Path(tmp)), \
+                 unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp) / "release"), \
+                 unittest.mock.patch.object(eos_release, "load_or_generate_signing_key", return_value=None), \
+                 unittest.mock.patch.object(eos_release, "add_mcuboot_header", header), \
+                 unittest.mock.patch.object(Path, "glob", self.headered_first_glob), \
+                 unittest.mock.patch.object(sys, "argv", argv), \
+                 contextlib.redirect_stdout(io.StringIO()), \
+                 self.assertRaises(SystemExit):
+                eos_release.main()
+        self.assertEqual(header.call_args[0][0].name, "zephyr.bin")
+
+
 class ReleaseNotesTest(unittest.TestCase):
     def test_notes_written_as_utf8(self):
         # The notes contain SpO₂; on a non-UTF-8 locale (cp1252 on Windows) a
@@ -70,6 +144,16 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn("# EoS Health Firmware Release 2.3.4", text)
         self.assertIn("SpO₂", text)
         self.assertIn("| health-ring | ultra |", text)
+
+    def test_changelog_names_this_release(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp)):
+            (Path(tmp) / "2.3.4").mkdir()
+            with contextlib.redirect_stdout(io.StringIO()):
+                eos_release.write_release_notes("2.3.4", [])
+            text = (Path(tmp) / "2.3.4" / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+        self.assertIn("- Production release v2.3.4\n", text)
+        self.assertNotIn("v1.0.0", text)
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@
 | Device description and intended purpose | `devices/health-band-neuro/README.md` | ✅ Complete |
 | Device description and intended purpose | `devices/health-ring/README.md` | ✅ Complete |
 | Device description and intended purpose | `devices/health-lab/README.md` | ✅ Complete |
-| Variants and accessories | `eCAD-Hardware-Products/eosHealth_CAD_Design/*/product_datasheet.md` | ✅ Complete |
+| Variants and accessories | `ePhysicalAI-PCB-Hardware-Designs/eosHealth_CAD_Design/*/product_datasheet.md` | ✅ Complete |
 | UDI assignment plan | `regulatory/labeling/FDA_LABELING_PACKAGE.md §6` | ✅ Complete |
 | Reference devices and generations | `PRODUCT_MATURITY_ROADMAP.md` | ✅ Complete |
 
@@ -35,7 +35,7 @@
 | Document | File | Status |
 |----------|------|--------|
 | Design stages applied | `regulatory/software-lifecycle/IEC62304_SOFTWARE_LIFECYCLE.md` | ✅ Complete |
-| Manufacturing process | `eCAD-Hardware-Products/eosHealth_CAD_Design/*/product_datasheet.md` | ✅ Complete |
+| Manufacturing process | `ePhysicalAI-PCB-Hardware-Designs/eosHealth_CAD_Design/*/product_datasheet.md` | ✅ Complete |
 | Identification of all sites | `regulatory/iso13485/QUALITY_MANAGEMENT_SYSTEM.md §3` | ✅ Complete |
 
 ### 2.3 General Safety and Performance Requirements (Annex II §3 / MDR Annex I)

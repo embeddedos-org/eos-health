@@ -265,7 +265,8 @@ class EosHealthClient:
         """Exchange authorization code for token and return authenticated client."""
         if not HAS_REQUESTS:
             raise ImportError("requests package required: pip install requests")
-        resp = requests.post(f"{BASE_URL}/oauth/token", data={
+        base_url = SANDBOX_URL if kwargs.get("sandbox") else BASE_URL
+        resp = requests.post(f"{base_url}/oauth/token", data={
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": redirect_uri,
@@ -280,6 +281,10 @@ class EosHealthClient:
 
 def _date_params(start_date=None, end_date=None) -> dict:
     params = {}
+    # The API takes YYYY-MM-DD; str(datetime) would add the time of day.
+    # datetime subclasses date, so it has to be checked by name.
+    if isinstance(start_date, datetime): start_date = start_date.date()
+    if isinstance(end_date, datetime): end_date = end_date.date()
     if start_date:
         params["start_date"] = str(start_date)
     if end_date:

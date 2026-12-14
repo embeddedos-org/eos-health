@@ -138,8 +138,8 @@ class SpO2Calculator:
         r_ratio = (ac_red / dc_red) / (ac_ir / dc_ir)
 
         # SpO2 from empirical calibration curve
-        spo2 = self._A - self._B * r_ratio
-        spo2 = max(0.0, min(100.0, spo2))
+        raw_spo2 = self._A - self._B * r_ratio
+        spo2 = max(0.0, min(100.0, raw_spo2))
 
         # Quality: 100 if PI > 2%, scales down linearly below
         quality = int(min(100, (pi / 2.0) * 100))
@@ -148,7 +148,8 @@ class SpO2Calculator:
             spo2_pct=round(spo2, 1),
             perfusion_index=round(pi, 2),
             quality=quality,
-            is_valid=(70.0 <= spo2 <= 100.0 and quality >= 20),
+            # Range-check the raw value: clamping would hide an impossible > 100 %.
+            is_valid=(70.0 <= raw_spo2 <= 100.0 and quality >= 20),
         )
 
 

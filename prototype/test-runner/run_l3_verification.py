@@ -368,8 +368,8 @@ def main():
     header("Generating L3 Verification Report")
     report_content = generate_l3_report(suite_results, start_time)
 
+    # Relative to the eos-health root; the folder is created there below.
     report_dir = Path("prototype/test-runner/reports")
-    report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"L3_VERIFICATION_REPORT_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
 
     # Write relative to eos-health root
