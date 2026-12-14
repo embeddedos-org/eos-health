@@ -51,6 +51,7 @@ def main():
     checks = [
         ("check_firmware_syntax.py", "Firmware Syntax & Structure"),
         ("test_algorithms.py",       "Health Algorithm Unit Tests"),
+        ("test_vo2max_model.py",     "VO2max Age-Factor Regression Tests"),
         ("static_analysis.py",       "Static Code Analysis"),
         ("validate_hardware.py",     "Hardware & BOM Validation"),
     ]
