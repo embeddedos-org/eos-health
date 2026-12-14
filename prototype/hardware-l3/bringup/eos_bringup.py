@@ -494,6 +494,12 @@ def run_ppkii_profile(device_type: str, serial_number: str, duration_hours: int 
         ppk2.start_measuring()
 
         samples = []
+        # The hourly progress line is accumulated as the samples arrive, so it
+        # never copies or rescans the sample history, and it does not depend
+        # on the hardware actually delivering the stated 100 kHz.
+        hour_sum = 0.0
+        hour_count = 0
+        hours_reported = 0
         start_time = time.time()
         end_time = start_time + (duration_hours * 3600)
 
@@ -505,12 +511,17 @@ def run_ppkii_profile(device_type: str, serial_number: str, duration_hours: int 
             if read_data != b'':
                 samples_raw, raw_digital = ppk2.get_samples(read_data)
                 samples.extend(samples_raw)
+                hour_sum += sum(samples_raw)
+                hour_count += len(samples_raw)
 
             elapsed = time.time() - start_time
-            if int(elapsed) % 3600 == 0 and elapsed > 0:
-                last_hour = samples[-100_000 * 3600:]  # 100 kHz x 3600 s
-                avg_ua = sum(last_hour) / len(last_hour) if samples else 0
-                print(f"  {elapsed/3600:.0f}h: avg={avg_ua:.1f} µA")
+            hours_elapsed = int(elapsed // 3600)
+            if hours_elapsed > hours_reported:
+                avg_ua = hour_sum / hour_count if hour_count else 0
+                print(f"  {hours_elapsed}h: avg={avg_ua:.1f} µA")
+                hours_reported = hours_elapsed
+                hour_sum = 0.0
+                hour_count = 0
 
         ppk2.stop_measuring()
 
