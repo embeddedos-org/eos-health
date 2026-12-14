@@ -7,7 +7,10 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
+import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -89,6 +92,84 @@ class FinalQcTest(unittest.TestCase):
         data = result.to_dict()
         self.assertFalse(data["passed"])
         self.assertTrue(all(s["passed"] is False for s in data["steps"]))
+
+
+def _fake_ppk2_modules(chunks):
+    """Build a stand-in ppk2_api package whose get_samples() yields chunks."""
+
+    class FakePPK2:
+        def __init__(self, port): pass
+        def get_modifiers(self): pass
+        def set_source_voltage(self, mv): pass
+        def use_source_meter(self): pass
+        def start_measuring(self): pass
+        def stop_measuring(self): pass
+        def get_data(self): return b"x" if chunks else b""
+        def get_samples(self, data): return chunks.pop(0), []
+
+    module = types.ModuleType("ppk2_api.ppk2_api")
+    module.PPK2_API = FakePPK2
+    package = types.ModuleType("ppk2_api")
+    package.ppk2_api = module
+    return package, module
+
+
+def _hourly_lines(chunks, times, duration_hours):
+    """Run run_ppkii_profile against fakes; return its 'Nh: avg=' lines."""
+    package, module = _fake_ppk2_modules(chunks)
+    clock = iter(times)
+    out = io.StringIO()
+    cwd = os.getcwd()
+    with tempfile.TemporaryDirectory() as tmp:
+        os.chdir(tmp)  # run_ppkii_profile writes its CSV under the cwd
+        try:
+            with mock.patch.dict(sys.modules, {"ppk2_api": package,
+                                               "ppk2_api.ppk2_api": module}), \
+                 mock.patch("time.time", side_effect=lambda: next(clock)), \
+                 mock.patch("time.sleep"), \
+                 contextlib.redirect_stdout(out):
+                eos_bringup.run_ppkii_profile(
+                    "health-ring", "EOS-RNG-TEST-0001", duration_hours)
+        finally:
+            os.chdir(cwd)
+    return [line.strip() for line in out.getvalue().splitlines() if "h: avg=" in line]
+
+
+class PpkiiHourlyAverageTest(unittest.TestCase):
+    def test_each_hour_is_averaged_separately(self):
+        """The hourly line must report that hour only, not the run so far.
+
+        Hour 1 receives 100 µA samples and hour 2 receives 10 µA samples, in
+        equal counts. Any implementation that averages a fixed number of
+        trailing samples, or the whole run, reports 55.0 µA for hour 2
+        because it still sees hour 1's data.
+        """
+        chunks = [[100.0] * 1000, [10.0] * 1000]
+        # start, then (loop check, elapsed) pairs: the hour marks are 3600/7200.
+        times = [0, 0, 3600, 3600, 7200, 7200]
+        self.assertEqual(_hourly_lines(chunks, times, 2),
+                         ["1h: avg=100.0 µA", "2h: avg=10.0 µA"])
+
+    def test_hourly_average_is_reported_once_per_hour(self):
+        """The hour boundary lasts a whole second of loop iterations.
+
+        `int(elapsed) % 3600 == 0` was true for every iteration during that
+        second, so the line was printed repeatedly and the average recomputed
+        each time.
+        """
+        chunks = [[100.0] * 10]
+        # Five consecutive iterations all land inside the elapsed==3600 second.
+        times = [0, 0, 3600, 3600, 3600.2, 3600.4, 3600.6, 3600.8, 7200, 7200]
+        self.assertEqual(_hourly_lines(chunks, times, 2),
+                         ["1h: avg=100.0 µA", "2h: avg=0.0 µA"])
+
+    def test_hourly_average_covers_the_whole_hour(self):
+        # 86,000 samples arrive before the hour mark, so all of them belong to
+        # the first hour: (50000*100 + 36000*10) / 86000 = 62.3 µA.
+        chunks = [[100.0] * 50000, [10.0] * 36000]
+        # start, then (loop check, elapsed) pairs; the hour mark is hit at 3600.
+        times = [0, 0, 1, 1, 3600, 7200]
+        self.assertEqual(_hourly_lines(chunks, times, 2), ["1h: avg=62.3 µA"])
 
 
 if __name__ == "__main__":
