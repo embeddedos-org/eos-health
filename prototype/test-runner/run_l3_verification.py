@@ -54,6 +54,12 @@ SUITES = {
         "args": [],
         "timeout": 60,
     },
+    "vo2max": {
+        "name": "VO2max Age-Factor Regression Tests",
+        "script": "verification/test_vo2max_model.py",
+        "args": [],
+        "timeout": 60,
+    },
     "sensor": {
         "name": "Sensor Validation Suite",
         "script": "prototype/sensor-validation/sensor_validation_suite.py",
@@ -368,8 +374,8 @@ def main():
     header("Generating L3 Verification Report")
     report_content = generate_l3_report(suite_results, start_time)
 
+    # Relative to the eos-health root; the folder is created there below.
     report_dir = Path("prototype/test-runner/reports")
-    report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"L3_VERIFICATION_REPORT_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
 
     # Write relative to eos-health root

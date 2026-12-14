@@ -52,5 +52,27 @@ class DetectRPeaksThresholdTest(unittest.TestCase):
         self.assertEqual(len(self.ecg.detect_r_peaks(threshold=0.8)), 5)
 
 
+class DetectRPeaksRefractoryTest(unittest.TestCase):
+    """The refractory period is 200 ms (50 samples at 250 Hz) minimum between peaks."""
+
+    @staticmethod
+    def spikes_at(positions, length=200):
+        samples = [0.0] * length
+        for p in positions:
+            samples[p] = 1.0
+        return samples
+
+    def test_peaks_exactly_200ms_apart_are_kept(self):
+        ecg = ECGProcessor()
+        ecg.add_samples(self.spikes_at([10, 60, 110, 160]))
+        self.assertEqual(ecg.detect_r_peaks(), [10, 60, 110, 160])
+        self.assertEqual(ecg.compute_heart_rate(), 300.0)
+
+    def test_peak_49_samples_later_is_rejected(self):
+        ecg = ECGProcessor()
+        ecg.add_samples(self.spikes_at([10, 59]))
+        self.assertEqual(ecg.detect_r_peaks(), [10])
+
+
 if __name__ == "__main__":
     unittest.main()

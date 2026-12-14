@@ -283,7 +283,7 @@ def estimate_vo2max(hr_exercise: float, speed_kmh: float, hr_rest: float,
     hr_max = 220.0 - age
     age_factors = {20: 1.10, 25: 1.05, 30: 1.00, 35: 0.93, 40: 0.87,
                    45: 0.82, 50: 0.78, 55: 0.74, 60: 0.71, 65: 0.65}
-    decade = (age // 5) * 5
+    decade = min(65, max(20, (age // 5) * 5))  # table covers 20..65+
     age_factor = age_factors.get(decade, 0.65)
 
     # Gender correction

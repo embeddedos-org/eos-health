@@ -207,15 +207,15 @@ reset_and_verify() {
     # Check if device is advertising via BLE (requires nRF Connect or similar)
     log "Waiting for BLE advertisement (10s timeout)..."
     if command -v bluetoothctl &>/dev/null; then
-        local found=0
-        timeout 10 bluetoothctl scan on 2>/dev/null | while read -r line; do
-            if echo "$line" | grep -qi "eos\|health"; then
-                ok "Device advertising: $line"
-                found=1
-                break
-            fi
-        done
-        if [[ $found -eq 0 ]]; then
+        # "scan on" never exits, so timeout ends it with status 124; under
+        # set -e + pipefail that must not abort the script (hence || true).
+        # Capture the match rather than setting a flag inside the pipeline,
+        # which runs in a subshell.
+        local line
+        line=$(timeout 10 bluetoothctl scan on 2>/dev/null | grep -i -m1 "eos\|health" || true)
+        if [[ -n "$line" ]]; then
+            ok "Device advertising: $line"
+        else
             warn "BLE advertisement not detected (may need BLE enabled on host)"
         fi
     else

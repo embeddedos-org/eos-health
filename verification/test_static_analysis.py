@@ -66,9 +66,60 @@ def test_block_comment_still_skipped():
     )
 
 
+def _rules_for(name, code):
+    _reset_globals()
+    with tempfile.TemporaryDirectory() as tmp:
+        sa.analyze_file(_write_c(tmp, name, code))
+    return [i["rule"] for i in sa.ISSUES]
+
+
+def test_not_guard_with_space_counts_as_null_check():
+    """``if (!p)`` after malloc is a NULL check, like ``if(!p)``."""
+    rules = _rules_for("malloc.c", """\
+        void f(void)
+        {
+            char *p = malloc(8);
+            if (!p) return;
+            p[0] = 0;
+        }
+    """)
+    assert "NULL-001" not in rules, rules
+
+
+def test_not_guard_counts_as_zero_check():
+    """``if (!rr_sum)`` before dividing is a zero check, like ``if (rr_sum == 0)``."""
+    for guard in ("if (!rr_sum) return 0;", "if(!rr_sum) return 0;"):
+        rules = _rules_for("div.c", f"""\
+            float f(float rr_sum)
+            {{
+                {guard}
+                return 60.0f / rr_sum;
+            }}
+        """)
+        assert "DIV-001" not in rules, (guard, rules)
+
+
+def test_unguarded_malloc_and_division_still_flagged():
+    rules = _rules_for("bad.c", """\
+        float f(float rr_sum)
+        {
+            char *p = malloc(8);
+            p[0] = 0;
+            return 60.0f / rr_sum;
+        }
+    """)
+    assert "NULL-001" in rules and "DIV-001" in rules, rules
+
+
 if __name__ == "__main__":
     test_pointer_deref_line_not_skipped()
     print("test_pointer_deref_line_not_skipped PASSED")
     test_block_comment_still_skipped()
     print("test_block_comment_still_skipped PASSED")
+    test_not_guard_with_space_counts_as_null_check()
+    print("test_not_guard_with_space_counts_as_null_check PASSED")
+    test_not_guard_counts_as_zero_check()
+    print("test_not_guard_counts_as_zero_check PASSED")
+    test_unguarded_malloc_and_division_still_flagged()
+    print("test_unguarded_malloc_and_division_still_flagged PASSED")
     print("All tests passed.")

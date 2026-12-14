@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from vitals import RespiratoryRateEstimator, TemperatureProcessor  # noqa: E402
+from vitals import RespiratoryRateEstimator, SpO2Calculator, TemperatureProcessor  # noqa: E402
 
 FS = 50.0
 
@@ -77,6 +77,28 @@ class TemperatureProcessorTest(unittest.TestCase):
     def test_reference_ambient_uses_baseline_offset(self):
         result = self.tp.process(34.5, ambient_temp_c=22.0)
         self.assertAlmostEqual(result.celsius, 37.0, places=1)
+
+
+def square(dc: float, amplitude: float, n: int = 20) -> list:
+    """A square wave around `dc`: its RMS AC component equals `amplitude`."""
+    return [dc + (amplitude if i % 2 else -amplitude) for i in range(n)]
+
+
+class SpO2ValidityTest(unittest.TestCase):
+    def setUp(self):
+        self.calc = SpO2Calculator()
+
+    def test_raw_value_above_100_is_not_valid(self):
+        # Flat red channel: R = 0, so the calibration curve gives 110 %.
+        result = self.calc.calculate([1000.0] * 20, square(1000.0, 10.0))
+        self.assertEqual(result.spo2_pct, 100.0)
+        self.assertFalse(result.is_valid)
+
+    def test_normal_reading_is_valid(self):
+        # R = 0.8, so SpO2 = 110 - 25 * 0.8 = 90 %.
+        result = self.calc.calculate(square(1000.0, 8.0), square(1000.0, 10.0))
+        self.assertAlmostEqual(result.spo2_pct, 90.0, places=1)
+        self.assertTrue(result.is_valid)
 
 
 if __name__ == "__main__":
