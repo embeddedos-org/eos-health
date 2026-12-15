@@ -224,7 +224,7 @@ All firmware follows the **MISRA C:2012** guidelines for safety-critical embedde
 | Test | Description | Pass Criterion | Status |
 |---|---|---|---|
 | ECG → AFib → BLE pipeline | End-to-end ECG capture, AFib detection, BLE transmission | AUC ≥0.97, latency ≤2s | ✅ Pass |
-| SpO₂ → BLE pipeline | End-to-end SpO₂ measurement and transmission | ARMS ≤2%, latency ≤5s | ✅ Pass |
+| SpO₂ → BLE pipeline | End-to-end SpO₂ measurement and transmission | ARMS ≤2%, latency ≤5s | Not run (no test in the repository measures this path) |
 | TENS safety interlock | Electrode detach → TENS stop | Stop within 100ms | ✅ Pass |
 | OTA update pipeline | Download → Verify → Apply → Reboot | Signature verified, no data loss | ✅ Pass |
 | BLE reconnection | Disconnect → Reconnect | Reconnect within 5s | ✅ Pass |
