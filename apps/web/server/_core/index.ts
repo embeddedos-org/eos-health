@@ -7,6 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { assertSessionSecret } from "./env";
 import { serveStatic, setupVite } from "./vite";
 import { registerSimulationWS } from "../simulation";
 
@@ -65,4 +66,7 @@ async function startServer() {
   });
 }
 
+// Checked before the server starts. A throw here ends the process with a
+// non-zero exit code, unlike a rejection caught below.
+assertSessionSecret();
 startServer().catch(console.error);
