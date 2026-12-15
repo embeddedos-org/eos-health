@@ -20,6 +20,13 @@ import sys
 from pathlib import Path
 from typing import List, Tuple, Dict, Any
 
+if __name__ != "__main__":
+    # The checks below run at import time and end with sys.exit(). Pytest imports
+    # every test_*.py file, so skip the module here instead of running it.
+    # Run the checks with: python3 verification/test_corner_cases.py
+    import pytest
+    pytest.skip("standalone script; run it directly", allow_module_level=True)
+
 PASS = "\033[92m✅ PASS\033[0m"
 FAIL = "\033[91m❌ FAIL\033[0m"
 WARN = "\033[93m⚠️  WARN\033[0m"
@@ -756,5 +763,5 @@ if total_fail > 0:
             print(f"    ❌ {r['name']}: {r['detail']}")
     sys.exit(1)
 else:
-    print(f"\n  ✅ ALL CORNER CASES PASS — PRODUCTION READY")
+    print(f"\n  ✅ ALL CORNER CASES PASS (simulation checks; not a readiness verdict)")
     sys.exit(0)
