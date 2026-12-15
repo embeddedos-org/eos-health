@@ -1,18 +1,42 @@
 name: CI — eos-health
 
+# Every push and pull-request check for this repository: the host unit tests
+# and the firmware-ELF gap check, plus the workflow guard.
+# governance/workflows.json in embeddedos-org/.github limits this repository
+# to a fixed set of workflow files; add a job to an existing file instead of
+# adding a file.
+#
+# Pull requests get CI/CD only after review. On a pull request only the
+# workflow guard runs until the pull request has an approving review from a
+# maintainer or a trusted review bot (reusable-approval-gate.yml in
+# embeddedos-org/.github); the approval itself (pull_request_review) then
+# starts the CI/CD jobs, and later pushes to an approved pull request run them
+# again. Push and tag runs are not gated.
+#
+# This file was firmware-test.yml. Its jobs keep their events: push to
+# master, main or develop, push of a v* tag, and pull requests into master or
+# main. The pull_request trigger no longer filters branches so that the
+# workflow guard runs on every pull request; the CI/CD jobs check the base
+# branch themselves (github.event.pull_request.base.ref, because
+# github.base_ref is empty on pull_request_review).
 on:
   push:
     branches: [master, main, develop]
     tags: ["v*"]
   pull_request:
-    branches: [master, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
 
 # Matches the convention in the sibling repos' ci.yml. cancel-in-progress
 # because a superseded commit's result is not wanted, but never on the
 # default branch: cancelling main's runs on every merge is how a hanging or
 # failing test stays invisible.
+# A review that is not an approval starts a run whose jobs all skip; the
+# suffix gives it its own group so it never cancels a CI run in progress.
+# For every other event the group is the same as before.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -22,13 +46,37 @@ env:
   BUILD_TYPE: Release
 
 jobs:
+  # CI/CD gate: 'true' for every non-pull-request event, and for a pull
+  # request with an approving review (scripts/check_pr_approval.py in
+  # embeddedos-org/.github).
+  approval:
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # The gate reads the pull request's reviews; a called workflow cannot
+    # have more permissions than its caller grants.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-approval-gate.yml@master
+
+  # Runs on every pull request, approved or not, and every push; not again
+  # for a review. Fails when .github/workflows/ holds a file that
+  # governance/workflows.json does not allow.
+  workflow-guard:
+    uses: embeddedos-org/.github/.github/workflows/reusable-workflow-guard.yml@master
+
   # ── Host unit tests ───────────────────────────────────────────────────────
   # Every tree here is a host build: plain gcc, no MCU toolchain, no vendor
   # SDK. That is what makes them runnable on a stock runner.
   #
   # fail-fast: false so one broken tree does not hide the state of the others.
+  # Was firmware-test.yml.
   host-tests:
     name: ${{ matrix.name }}
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push'
+      || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -106,8 +154,14 @@ jobs:
   # linker script, were never committed (#2). This job asserts that the tree
   # still refuses to pretend otherwise, so the gap stays visible and cannot be
   # closed by stubbing empty files.
+  # Was firmware-test.yml.
   firmware-elf-gap:
     name: Firmware ELF (reports missing sources)
+    needs: approval
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push'
+      || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -98,7 +98,7 @@ ctest --test-dir build/shared --output-on-failure --no-tests=error
 
 Configuring the devices tree prints a warning listing the 19 missing firmware files. That is expected; the host tests still build.
 
-The CI workflow ([.github/workflows/firmware-test.yml](.github/workflows/firmware-test.yml)) runs the same three trees with Ninja and checks the exact test counts.
+The CI workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same three trees with Ninja and checks the exact test counts.
 
 ### L1 verification scripts
 
