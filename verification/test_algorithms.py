@@ -28,7 +28,7 @@ TESTS = []
 
 # ─── Test harness ─────────────────────────────────────────────────────────────
 
-def test(name: str, result: bool, detail: str = ""):
+def check(name: str, result: bool, detail: str = ""):
     global PASS, FAIL
     status = "✅ PASS" if result else "❌ FAIL"
     print(f"  {status}  {name}" + (f" — {detail}" if detail else ""))
@@ -79,30 +79,30 @@ def test_ecg_afib():
     # Normal sinus rhythm — regular RR intervals ~800ms (75 BPM)
     normal_rr = [800 + random.gauss(0, 15) for _ in range(20)]
     result = detect_afib(normal_rr)
-    test("Normal sinus: AFib not detected", not result["afib"],
+    check("Normal sinus: AFib not detected", not result["afib"],
          f"RMSSD={result['rmssd']:.1f}ms, pNN50={result['pnn50']:.1f}%")
 
     # AFib — highly irregular RR intervals
     afib_rr = [random.uniform(400, 1200) for _ in range(20)]
     result = detect_afib(afib_rr)
-    test("AFib: detected correctly", result["afib"],
+    check("AFib: detected correctly", result["afib"],
          f"RMSSD={result['rmssd']:.1f}ms, CV={result['cv']:.3f}")
 
     # Bradycardia (slow but regular) — should NOT be AFib
     brady_rr = [1200 + random.gauss(0, 10) for _ in range(20)]
     result = detect_afib(brady_rr)
-    test("Bradycardia: not flagged as AFib", not result["afib"],
+    check("Bradycardia: not flagged as AFib", not result["afib"],
          f"HR≈{60000/1200:.0f}BPM, RMSSD={result['rmssd']:.1f}ms")
 
     # Tachycardia (fast but regular) — should NOT be AFib
     tachy_rr = [400 + random.gauss(0, 8) for _ in range(20)]
     result = detect_afib(tachy_rr)
-    test("Tachycardia: not flagged as AFib", not result["afib"],
+    check("Tachycardia: not flagged as AFib", not result["afib"],
          f"HR≈{60000/400:.0f}BPM, RMSSD={result['rmssd']:.1f}ms")
 
     # Edge case: too few samples
     result = detect_afib([800, 810])
-    test("Edge case: <5 samples returns no result", not result["afib"] and result["confidence"] == 0.0)
+    check("Edge case: <5 samples returns no result", not result["afib"] and result["confidence"] == 0.0)
 
 # ─── 2. SpO2 ──────────────────────────────────────────────────────────────────
 
@@ -130,34 +130,34 @@ def test_spo2():
     # R = 0.48 → SpO2 = 110 - 25*0.48 = 98%
     spo2 = compute_spo2(ppg_red_ac=480, ppg_red_dc=10000,
                          ppg_ir_ac=1000, ppg_ir_dc=10000)
-    test("Normal SpO2 ≈ 98%", approx(spo2, 98.0, 0.03),
+    check("Normal SpO2 ≈ 98%", approx(spo2, 98.0, 0.03),
          f"SpO2={spo2:.1f}%")
 
     # Hypoxia ~90% — R ≈ 0.80
     spo2 = compute_spo2(ppg_red_ac=800, ppg_red_dc=10000,
                          ppg_ir_ac=1000, ppg_ir_dc=10000)
-    test("Hypoxia SpO2 ≈ 90%", approx(spo2, 90.0, 0.05),
+    check("Hypoxia SpO2 ≈ 90%", approx(spo2, 90.0, 0.05),
          f"SpO2={spo2:.1f}%")
 
     # Severe hypoxia ~80% — R ≈ 1.20
     spo2 = compute_spo2(ppg_red_ac=1200, ppg_red_dc=10000,
                          ppg_ir_ac=1000, ppg_ir_dc=10000)
-    test("Severe hypoxia SpO2 ≈ 80%", approx(spo2, 80.0, 0.05),
+    check("Severe hypoxia SpO2 ≈ 80%", approx(spo2, 80.0, 0.05),
          f"SpO2={spo2:.1f}%")
 
     # Clamping: result never exceeds 100%
     spo2 = compute_spo2(ppg_red_ac=100, ppg_red_dc=10000,
                          ppg_ir_ac=1000, ppg_ir_dc=10000)
-    test("SpO2 clamped to 100%", spo2 <= 100.0, f"SpO2={spo2:.1f}%")
+    check("SpO2 clamped to 100%", spo2 <= 100.0, f"SpO2={spo2:.1f}%")
 
     # Clamping: result never below 70%
     spo2 = compute_spo2(ppg_red_ac=5000, ppg_red_dc=10000,
                          ppg_ir_ac=1000, ppg_ir_dc=10000)
-    test("SpO2 clamped to 70% minimum", spo2 >= 70.0, f"SpO2={spo2:.1f}%")
+    check("SpO2 clamped to 70% minimum", spo2 >= 70.0, f"SpO2={spo2:.1f}%")
 
     # Division by zero protection
     spo2 = compute_spo2(0, 0, 0, 0)
-    test("Division by zero: returns -1", spo2 == -1.0)
+    check("Division by zero: returns -1", spo2 == -1.0)
 
 # ─── 3. HbA1c ─────────────────────────────────────────────────────────────────
 
@@ -195,38 +195,38 @@ def test_hba1c():
     # With r2=0.5: 5.5 = 8.234*r1 + 1.078 - 1.847 → r1 = (5.5 - (-0.769)) / 8.234 = 0.759
     hba1c = estimate_hba1c(ppg_1300nm=0.759, ppg_850nm=1.0,
                              ppg_730nm=0.5, ppg_660nm=1.0)
-    test("Normal HbA1c ≈ 5.5%", approx(hba1c, 5.5, 0.1), f"HbA1c={hba1c:.2f}%")
+    check("Normal HbA1c ≈ 5.5%", approx(hba1c, 5.5, 0.1), f"HbA1c={hba1c:.2f}%")
 
     # Pre-diabetic ~6.2%
     hba1c = estimate_hba1c(ppg_1300nm=0.843, ppg_850nm=1.0,
                              ppg_730nm=0.5, ppg_660nm=1.0)
-    test("Pre-diabetic HbA1c ≈ 6.2%", approx(hba1c, 6.2, 0.15), f"HbA1c={hba1c:.2f}%")
+    check("Pre-diabetic HbA1c ≈ 6.2%", approx(hba1c, 6.2, 0.15), f"HbA1c={hba1c:.2f}%")
 
     # Diabetic ~8.0%
     hba1c = estimate_hba1c(ppg_1300nm=1.05, ppg_850nm=1.0,
                              ppg_730nm=0.5, ppg_660nm=1.0)
-    test("Diabetic HbA1c ≈ 8.0%", approx(hba1c, 8.0, 0.2), f"HbA1c={hba1c:.2f}%")
+    check("Diabetic HbA1c ≈ 8.0%", approx(hba1c, 8.0, 0.2), f"HbA1c={hba1c:.2f}%")
 
     # Clamping: never below 4%
     hba1c = estimate_hba1c(ppg_1300nm=0.0, ppg_850nm=1.0,
                              ppg_730nm=0.0, ppg_660nm=1.0)
-    test("HbA1c clamped to 4% minimum", hba1c >= 4.0, f"HbA1c={hba1c:.2f}%")
+    check("HbA1c clamped to 4% minimum", hba1c >= 4.0, f"HbA1c={hba1c:.2f}%")
 
     # Clamping: never above 14%
     hba1c = estimate_hba1c(ppg_1300nm=5.0, ppg_850nm=1.0,
                              ppg_730nm=5.0, ppg_660nm=1.0)
-    test("HbA1c clamped to 14% maximum", hba1c <= 14.0, f"HbA1c={hba1c:.2f}%")
+    check("HbA1c clamped to 14% maximum", hba1c <= 14.0, f"HbA1c={hba1c:.2f}%")
 
     # Calibration offset applied correctly
     hba1c_base = estimate_hba1c(0.759, 1.0, 0.5, 1.0)
     hba1c_cal  = estimate_hba1c(0.759, 1.0, 0.5, 1.0, calibration_offset=0.5)
-    test("Calibration offset applied", approx(hba1c_cal - hba1c_base, 0.5, 0.01),
+    check("Calibration offset applied", approx(hba1c_cal - hba1c_base, 0.5, 0.01),
          f"Δ={hba1c_cal - hba1c_base:.3f}%")
 
     # Temperature correction: warmer skin → lower r_1300_850 → lower HbA1c estimate
     hba1c_cold = estimate_hba1c(0.9, 1.0, 0.5, 1.0, skin_temp_c=28.0)
     hba1c_warm = estimate_hba1c(0.9, 1.0, 0.5, 1.0, skin_temp_c=38.0)
-    test("Temperature correction: warm skin reduces estimate", hba1c_warm < hba1c_cold,
+    check("Temperature correction: warm skin reduces estimate", hba1c_warm < hba1c_cold,
          f"cold={hba1c_cold:.2f}% warm={hba1c_warm:.2f}%")
 
 # ─── 4. Blood Pressure (PTT) ──────────────────────────────────────────────────
@@ -256,24 +256,24 @@ def test_blood_pressure():
 
     # Normal BP: 120/80 mmHg, PTT ~250ms, HR 70 BPM, age 35
     sbp, dbp = estimate_bp(ptt_ms=250, hr_bpm=70, age=35)
-    test("Normal BP SBP in range 100–140", 100 <= sbp <= 140, f"SBP={sbp:.1f}")
-    test("Normal BP DBP in range 60–100", 60 <= dbp <= 100, f"DBP={dbp:.1f}")
+    check("Normal BP SBP in range 100–140", 100 <= sbp <= 140, f"SBP={sbp:.1f}")
+    check("Normal BP DBP in range 60–100", 60 <= dbp <= 100, f"DBP={dbp:.1f}")
 
     # Hypertension: shorter PTT (stiffer arteries)
     sbp_ht, dbp_ht = estimate_bp(ptt_ms=180, hr_bpm=80, age=55)
     sbp_norm, dbp_norm = estimate_bp(ptt_ms=250, hr_bpm=70, age=35)
-    test("Hypertension: shorter PTT → higher SBP", sbp_ht > sbp_norm,
+    check("Hypertension: shorter PTT → higher SBP", sbp_ht > sbp_norm,
          f"SBP_ht={sbp_ht:.1f} vs SBP_norm={sbp_norm:.1f}")
 
     # Calibration offset
     sbp1, dbp1 = estimate_bp(250, 70, 35)
     sbp2, dbp2 = estimate_bp(250, 70, 35, sbp_offset=10.0, dbp_offset=5.0)
-    test("BP calibration offset applied", approx(sbp2 - sbp1, 10.0, 0.01),
+    check("BP calibration offset applied", approx(sbp2 - sbp1, 10.0, 0.01),
          f"ΔSBP={sbp2-sbp1:.1f}")
 
     # Clamping
     sbp_low, dbp_low = estimate_bp(ptt_ms=1000, hr_bpm=40, age=20)
-    test("SBP clamped to 60 minimum", sbp_low >= 60.0, f"SBP={sbp_low:.1f}")
+    check("SBP clamped to 60 minimum", sbp_low >= 60.0, f"SBP={sbp_low:.1f}")
 
 # ─── 5. VO2max ────────────────────────────────────────────────────────────────
 
@@ -304,7 +304,7 @@ def test_vo2max():
     # Fit male, 30s: VO2max should be ~55 mL/kg/min
     # Running 10 km/h, HR 150, rest HR 55, age 32
     vo2 = estimate_vo2max(hr_exercise=150, speed_kmh=10, hr_rest=55, age=32, is_male=True)
-    test("Fit male 30s: VO2max 45–65", 45 <= vo2 <= 65, f"VO2max={vo2:.1f}")
+    check("Fit male 30s: VO2max 45–65", 45 <= vo2 <= 65, f"VO2max={vo2:.1f}")
 
     # Sedentary female, 50s: VO2max should be ~20–35
     # Walking 6 km/h, HR 160 (near max for age 52), rest HR 75
@@ -313,19 +313,19 @@ def test_vo2max():
     # VO2max=24.5/0.91*0.78*0.85 = 17.8 — correct for this test case
     # Adjust test range to match physiological reality
     vo2 = estimate_vo2max(hr_exercise=160, speed_kmh=6, hr_rest=75, age=52, is_male=False)
-    test("Sedentary female 50s: VO2max 10–30", 10 <= vo2 <= 30, f"VO2max={vo2:.1f}")
+    check("Sedentary female 50s: VO2max 10–30", 10 <= vo2 <= 30, f"VO2max={vo2:.1f}")
 
     # Higher HR at same speed → lower VO2max (less fit)
     vo2_fit   = estimate_vo2max(130, 10, 55, 30, True)
     vo2_unfit = estimate_vo2max(170, 10, 75, 30, True)
-    test("Higher HR at same speed → lower VO2max", vo2_unfit < vo2_fit,
+    check("Higher HR at same speed → lower VO2max", vo2_unfit < vo2_fit,
          f"fit={vo2_fit:.1f} unfit={vo2_unfit:.1f}")
 
     # Clamping
     vo2_max = estimate_vo2max(120, 30, 40, 25, True)
-    test("VO2max clamped to 90 maximum", vo2_max <= 90.0, f"VO2max={vo2_max:.1f}")
+    check("VO2max clamped to 90 maximum", vo2_max <= 90.0, f"VO2max={vo2_max:.1f}")
     vo2_min = estimate_vo2max(200, 1, 90, 80, False)
-    test("VO2max clamped to 10 minimum", vo2_min >= 10.0, f"VO2max={vo2_min:.1f}")
+    check("VO2max clamped to 10 minimum", vo2_min >= 10.0, f"VO2max={vo2_min:.1f}")
 
 # ─── 6. Body Temperature ──────────────────────────────────────────────────────
 
@@ -349,29 +349,29 @@ def test_temperature():
     # Resting, normal room temp → core ~37°C
     core = skin_to_core_temp(skin_c=34.0, ambient_c=22.0, activity=0.0,
                                perfusion=0.5, time_of_day_h=14.0)
-    test("Resting core temp 36.5–37.5°C", 36.0 <= core <= 38.0, f"core={core:.2f}°C")
+    check("Resting core temp 36.5–37.5°C", 36.0 <= core <= 38.0, f"core={core:.2f}°C")
 
     # Exercise: activity=0.8 → skin rises, core correction reduces offset
     core_rest = skin_to_core_temp(34.0, 22.0, 0.0, 0.5, 14.0)
     core_exer = skin_to_core_temp(36.0, 22.0, 0.8, 0.9, 14.0)
-    test("Exercise: core temp higher than rest", core_exer > core_rest,
+    check("Exercise: core temp higher than rest", core_exer > core_rest,
          f"rest={core_rest:.2f}°C exer={core_exer:.2f}°C")
 
     # Fever: skin 38°C → core > 38°C
     core_fever = skin_to_core_temp(38.0, 22.0, 0.0, 0.3, 14.0)
-    test("Fever: core > 38°C", core_fever > 38.0, f"core={core_fever:.2f}°C")
+    check("Fever: core > 38°C", core_fever > 38.0, f"core={core_fever:.2f}°C")
 
     # Circadian: 18:00 peak vs 04:00 nadir
     core_peak  = skin_to_core_temp(34.0, 22.0, 0.0, 0.5, 18.0)
     core_nadir = skin_to_core_temp(34.0, 22.0, 0.0, 0.5, 4.0)
-    test("Circadian: 18:00 peak > 04:00 nadir", core_peak > core_nadir,
+    check("Circadian: 18:00 peak > 04:00 nadir", core_peak > core_nadir,
          f"peak={core_peak:.2f}°C nadir={core_nadir:.2f}°C")
 
     # Clamping
     core_hi = skin_to_core_temp(42.0, 40.0, 0.0, 0.0, 18.0)
-    test("Core temp clamped to 42°C max", core_hi <= 42.0, f"core={core_hi:.2f}°C")
+    check("Core temp clamped to 42°C max", core_hi <= 42.0, f"core={core_hi:.2f}°C")
     core_lo = skin_to_core_temp(20.0, 0.0, 0.0, 0.0, 4.0)
-    test("Core temp clamped to 35°C min", core_lo >= 35.0, f"core={core_lo:.2f}°C")
+    check("Core temp clamped to 35°C min", core_lo >= 35.0, f"core={core_lo:.2f}°C")
 
 # ─── 7. Respiratory Rate ──────────────────────────────────────────────────────
 
@@ -406,15 +406,15 @@ def test_respiratory_rate():
 
     # Normal breathing: 15 breaths/min
     rr = simulate_resp_rate(15.0)
-    test("Normal breathing ≈ 15 bpm", approx(rr, 15.0, 0.3), f"RR={rr:.1f} bpm")
+    check("Normal breathing ≈ 15 bpm", approx(rr, 15.0, 0.3), f"RR={rr:.1f} bpm")
 
     # Slow breathing: 8 breaths/min
     rr = simulate_resp_rate(8.0)
-    test("Slow breathing ≈ 8 bpm", approx(rr, 8.0, 0.4), f"RR={rr:.1f} bpm")
+    check("Slow breathing ≈ 8 bpm", approx(rr, 8.0, 0.4), f"RR={rr:.1f} bpm")
 
     # Fast breathing: 25 breaths/min
     rr = simulate_resp_rate(25.0)
-    test("Fast breathing ≈ 25 bpm", approx(rr, 25.0, 0.3), f"RR={rr:.1f} bpm")
+    check("Fast breathing ≈ 25 bpm", approx(rr, 25.0, 0.3), f"RR={rr:.1f} bpm")
 
 # ─── 8. HRV Recovery Score ────────────────────────────────────────────────────
 
@@ -456,7 +456,7 @@ def test_recovery_score():
         hrv_rmssd=80, resting_hr=48, sleep_score=90,
         skin_temp_c=36.8, strain_yesterday=5,
         hrv_baseline=65, hr_baseline=52)
-    test("Excellent recovery: score ≥ 67 (Green)", score >= 67 and cat == 2,
+    check("Excellent recovery: score ≥ 67 (Green)", score >= 67 and cat == 2,
          f"score={score:.1f} cat={cat}")
 
     # Poor recovery: very low HRV (20% of baseline), elevated HR, bad sleep, fever, max strain
@@ -464,7 +464,7 @@ def test_recovery_score():
         hrv_rmssd=13, resting_hr=80, sleep_score=25,
         skin_temp_c=38.2, strain_yesterday=21,
         hrv_baseline=65, hr_baseline=52)
-    test("Poor recovery: score < 34 (Red)", score < 34 and cat == 0,
+    check("Poor recovery: score < 34 (Red)", score < 34 and cat == 0,
          f"score={score:.1f} cat={cat}")
 
     # Moderate recovery: HRV at 55% baseline, elevated HR, mediocre sleep, moderate strain
@@ -476,13 +476,13 @@ def test_recovery_score():
         hrv_rmssd=35, resting_hr=68, sleep_score=55,
         skin_temp_c=36.8, strain_yesterday=10,
         hrv_baseline=65, hr_baseline=52)
-    test("Moderate recovery: score 34–67 (Yellow)", 34 <= score < 67 and cat == 1,
+    check("Moderate recovery: score 34–67 (Yellow)", 34 <= score < 67 and cat == 1,
          f"score={score:.1f} cat={cat}")
 
     # Fever penalty: temp 38.5°C reduces score
     score_normal, _ = compute_recovery_score(65, 52, 80, 36.8, 5, 65, 52)
     score_fever,  _ = compute_recovery_score(65, 52, 80, 38.5, 5, 65, 52)
-    test("Fever reduces recovery score", score_fever < score_normal,
+    check("Fever reduces recovery score", score_fever < score_normal,
          f"normal={score_normal:.1f} fever={score_fever:.1f}")
 
 # ─── 9. Glucose ───────────────────────────────────────────────────────────────
@@ -502,32 +502,32 @@ def test_glucose():
     # With slope=1.0 nA/(mg/dL), intercept=0, background=10nA
     glucose = estimate_glucose(current_nA=100, background_nA=10,
                                 slope=1.0, intercept=0, gain_factor=1.0)
-    test("Normal fasting glucose ≈ 90 mg/dL", approx(glucose, 90.0, 0.05),
+    check("Normal fasting glucose ≈ 90 mg/dL", approx(glucose, 90.0, 0.05),
          f"glucose={glucose:.1f} mg/dL")
 
     # Post-meal glucose: 160 mg/dL
     glucose = estimate_glucose(current_nA=170, background_nA=10,
                                 slope=1.0, intercept=0, gain_factor=1.0)
-    test("Post-meal glucose ≈ 160 mg/dL", approx(glucose, 160.0, 0.05),
+    check("Post-meal glucose ≈ 160 mg/dL", approx(glucose, 160.0, 0.05),
          f"glucose={glucose:.1f} mg/dL")
 
     # Hypoglycemia: 55 mg/dL
     glucose = estimate_glucose(current_nA=65, background_nA=10,
                                 slope=1.0, intercept=0, gain_factor=1.0)
-    test("Hypoglycemia ≈ 55 mg/dL", approx(glucose, 55.0, 0.05),
+    check("Hypoglycemia ≈ 55 mg/dL", approx(glucose, 55.0, 0.05),
          f"glucose={glucose:.1f} mg/dL")
 
     # Drift correction: gain_factor 0.9 (10% drift)
     glucose_no_drift   = estimate_glucose(100, 10, 1.0, 0, gain_factor=1.0)
     glucose_with_drift = estimate_glucose(100, 10, 1.0, 0, gain_factor=0.9)
-    test("Drift correction changes reading", glucose_with_drift != glucose_no_drift,
+    check("Drift correction changes reading", glucose_with_drift != glucose_no_drift,
          f"no_drift={glucose_no_drift:.1f} with_drift={glucose_with_drift:.1f}")
 
     # Clamping
     glucose_hi = estimate_glucose(10000, 0, 1.0, 0)
-    test("Glucose clamped to 600 max", glucose_hi <= 600.0, f"glucose={glucose_hi:.1f}")
+    check("Glucose clamped to 600 max", glucose_hi <= 600.0, f"glucose={glucose_hi:.1f}")
     glucose_lo = estimate_glucose(0, 100, 1.0, 0)
-    test("Glucose clamped to 20 min", glucose_lo >= 20.0, f"glucose={glucose_lo:.1f}")
+    check("Glucose clamped to 20 min", glucose_lo >= 20.0, f"glucose={glucose_lo:.1f}")
 
 # ─── 10. Motion Artifact Rejection ────────────────────────────────────────────
 
@@ -539,19 +539,19 @@ def test_motion_artifact():
     print("\n[Motion Artifact Rejection]")
 
     # Still: no artifact
-    test("Still (0.01g deviation): no artifact",
+    check("Still (0.01g deviation): no artifact",
          not motion_artifact_reject(1.01, 1.00), "deviation=0.01g")
 
     # Walking: moderate motion
-    test("Walking (0.2g deviation): no artifact",
+    check("Walking (0.2g deviation): no artifact",
          not motion_artifact_reject(1.20, 1.00), "deviation=0.20g")
 
     # Running: high motion → artifact
-    test("Running (0.5g deviation): artifact detected",
+    check("Running (0.5g deviation): artifact detected",
          motion_artifact_reject(1.50, 1.00), "deviation=0.50g")
 
     # Tap/impact
-    test("Impact (1.0g deviation): artifact detected",
+    check("Impact (1.0g deviation): artifact detected",
          motion_artifact_reject(2.00, 1.00), "deviation=1.00g")
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
