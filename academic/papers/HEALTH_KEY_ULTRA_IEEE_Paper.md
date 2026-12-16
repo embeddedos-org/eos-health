@@ -99,7 +99,7 @@ Circuit-level simulation was performed in Python using scipy.signal for filter d
 | ECG CMRR | 100 dB | ≥ 80 dB | ✅ PASS |
 | Input-referred noise | 669.8 nV_rms | < 1 µV_rms | ✅ PASS |
 | ADC LSB | 3.815 µV | < 5 µV | ✅ PASS |
-| SpO₂ ARMS | 0.44% | ≤ 2.0% (ISO 80601-2-61) | ✅ PASS |
+| SpO₂ ARMS | 0.44% (simulated) | ≤ 2.0% (ISO 80601-2-61) | Not validated on subjects |
 | Battery life | 15.3 days | ≥ 7 days | ✅ PASS |
 | BLE S11 | -19.4 dB | < -10 dB | ✅ PASS |
 | BLE range | 100 m | ≥ 10 m | ✅ PASS |
