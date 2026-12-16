@@ -88,8 +88,8 @@ HEALTH-KEY ULTRA is a USB-C pendant health monitor that delivers clinical-grade 
 | Active (all sensors, BLE connected) | 28.5 mA | 5 min/hr | 2.375 mAh/hr |
 | Idle (BLE advertising, IMU only) | 4.2 mA | 50 min/hr | 3.500 mAh/hr |
 | Deep sleep | 6.2 µA | 5 min/hr | 0.001 mAh/hr |
-| **Weighted average** | **~28.8 mA** | — | — |
-| **Battery life** | — | **~7.3 days** | — |
+| **Weighted average** | **~5.9 mA** | — | — |
+| **Battery life** | — | **~1.5 days (~36 h)** | — |
 
 ---
 
