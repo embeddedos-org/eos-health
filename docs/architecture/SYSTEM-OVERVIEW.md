@@ -24,7 +24,9 @@ In scope today:
 - Python design aids: L1 checks ([`verification/`](../../verification)), simulations ([`simulation/`](../../simulation)), prototype bring-up and L3 runner ([`prototype/`](../../prototype)) and clinical analysis with a synthetic demo mode ([`clinical/analysis/`](../../clinical/analysis));
 - planning documents for regulatory, clinical, patent and academic work ([`regulatory/`](../../regulatory), [`clinical/`](../../clinical), [`patent/`](../../patent), [`academic/`](../../academic)).
 
-The organisation design scopes the repository as "scoped health-domain research with independently approved evidence" at L10 (`architecture.md` §1.2 and §2).
+The organisation design scopes the repository as "scoped health-domain research with independently approved evidence" at L10 (`architecture.md` §1.2 and §2). In the [component catalog](https://github.com/embeddedos-org/.github/blob/master/docs/ecosystem/baseline/component-catalog.md) it is the implementation home of the "Domain packages" cluster (specific intended use to scoped product, with independent safety, regulatory, evaluation and support gates), and it owns capability register entry V1029 (clinical and domain separation, gates G9 and HC0 to HC4). The [end-to-end flow](https://github.com/embeddedos-org/.github/blob/master/docs/ecosystem/end-to-end-flow.md) records that domain packages appear in no flow stage, contract or release scope (finding 29, EI31). The traceability of every design flow to this repository is in [README.md](README.md#design-flow-traceability).
+
+One device function is a physical output: HEALTH-BAND Neuro drives a transcutaneous electrical nerve stimulation (TENS) stage ([`firmware/health-band-neuro/algorithms/tens_controller.c`](../../firmware/health-band-neuro/algorithms/tens_controller.c)). This places the band under the design's local control authority rules (ADR-207) in addition to the health-domain rules.
 
 ## Out of scope
 
@@ -72,6 +74,7 @@ flowchart TB
   DEVF -. "target: register boards (ADR-206)" .-> PCB
   SHFW -. "target: OTA and image format (EC09, EC16)" .-> EFW
   DEVF -. "planned BLE link" .-> MOB
+  MOB -. "planned TENS command" .-> SKETCH
   MOB -. "planned" .-> WEB
 ```
 
@@ -96,6 +99,7 @@ flowchart TB
 - **Verified by CI.** Seven host unit tests across three CMake trees, and the inverted ELF-gap check ([`.github/workflows/firmware-test.yml`](../../.github/workflows/firmware-test.yml)). No other test suite runs in CI.
 - **Web app.** Built from a Manus web-app template ([`apps/web/README.md`](../../apps/web/README.md)); live data is simulated ([`apps/web/server/simulation.ts`](../../apps/web/server/simulation.ts)).
 - **Organisation integration.** The repository consumes no organisation repository at build or run time. Its only organisation dependency is the reusable linked-issue policy workflow ([`.github/workflows/linked-issue.yml`](../../.github/workflows/linked-issue.yml)).
+- **Subsystems.** 40 subsystems (source trees, apps, tools and document collections); each has a subsection in [COMPONENT-DESIGN.md](COMPONENT-DESIGN.md#subsystem-detail) and a row in the [coverage table](README.md#subsystem-coverage).
 
 ## Target state (v10.2.1)
 
@@ -104,6 +108,8 @@ flowchart TB
 - **Hardware.** Board facts and ECAD are registered in ePhysicalAI-PCB-Hardware-Designs, and any board descriptor in this repository is derived from it and carries its board ID (ADR-206 decision 1; contracts EC03, EC04).
 - **Update path.** OTA and programming go through eFirmware and eBoot (adoption map; EC09, EC16; ADR-205 field installation authority).
 - **Evidence.** Tests produce typed results per exact target, operation and artifact; simulation never counts as hardware evidence (ADR-208, EC06). Evidence retention and quota follow EI18.
+- **Intended use.** Each device and function states its health intended-use gate (HC0 bench or simulation to HC4 intervention) and inherits no certification (register V1029; glossary HC0-HC4); domain expansion is a G9 step (roadmap task T24).
+- **Integration path.** How the firmware relates to the eos L2 to L5 owners, which release scope applies and which envelopes devices use is decided under EI31 ([eos-health#114](https://github.com/embeddedos-org/eos-health/issues/114)); zone placement under EI30.
 - **CI.** Lanes live only in the allowlisted workflow files (`ci.yml`, `pr-policy.yml`, `codeql.yml`, `scorecard.yml`, `scheduled.yml`, `release.yml`, `docs.yml`), with pull-request CI behind the approval gate (EI18; [eos-health#101](https://github.com/embeddedos-org/eos-health/issues/101)).
 
 ## Gaps
