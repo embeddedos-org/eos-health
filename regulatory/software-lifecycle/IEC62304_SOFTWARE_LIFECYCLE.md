@@ -241,7 +241,7 @@ All firmware follows the **MISRA C:2012** guidelines for safety-critical embedde
 |---|---|---|---|
 | ECG frequency response | AAMI EC11:2012 §4.2.7 | 0.05–200 Hz (±3 dB) | ✅ Pass |
 | ECG CMRR | AAMI EC11:2012 §4.2.9 | 100 dB | ✅ Pass |
-| SpO₂ accuracy | ISO 80601-2-61:2017 §201.12.1 | ARMS = 0.44% | ✅ Pass |
+| SpO₂ accuracy | ISO 80601-2-61:2017 §201.12.1 | ARMS = 0.44% (simulated) | Not validated on subjects |
 | AFib sensitivity | AHA/ACC guidelines | 98.7% | ✅ Pass |
 | AFib specificity | AHA/ACC guidelines | 99.1% | ✅ Pass |
 | TENS current limit | IEC 60601-2-10:2012 §201.6.2 | 20 mA max (limit: 50 mA) | ✅ Pass |
