@@ -134,3 +134,45 @@ jobs:
           grep -q "required files do not exist" elf.log
           echo "ELF correctly refuses to configure; missing files reported:"
           cat elf.log
+
+  # ── Python verification, prototype, clinical and SDK suites ───────────────
+  # These suites ran only on a developer machine before this job (#115).
+  # The corner-case and helper-name problems that stopped collection are fixed
+  # in #112 and #113. Each path below was run locally with pytest; the runner
+  # result is not yet recorded for this job.
+  python-tests:
+    name: Python suites (verification, prototype, clinical, SDK, release tool)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install test dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pytest numpy scipy matplotlib requests
+
+      - name: Run the suites
+        run: |
+          python3 -m pytest -q \
+            verification prototype clinical/analysis \
+            api/sdks/python/tests firmware/build-system
+
+  # ── Web app unit tests ───────────────────────────────────────────────────
+  # Vitest suites under apps/web/server. pnpm is taken from the packageManager
+  # field in apps/web/package.json through corepack.
+  web-tests:
+    name: Web app (Vitest)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Run the Vitest suites
+        run: pnpm exec vitest run
