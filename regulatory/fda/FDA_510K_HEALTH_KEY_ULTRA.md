@@ -69,7 +69,7 @@
 ### SpO₂ Performance (ISO 80601-2-61:2017)
 | Test | Specification | Result | Status |
 |---|---|---|---|
-| Accuracy ARMS | ≤2% (70–100% SpO₂) | 0.44% | ✅ Exceeds |
+| Accuracy ARMS | ≤2% (70–100% SpO₂) | 0.44% (simulated) | Not measured on subjects |
 | Response time | ≤10 seconds | 3 seconds | ✅ Exceeds |
 | Low perfusion | PI ≥0.3% | PI ≥0.5% | ✅ Meets |
 
