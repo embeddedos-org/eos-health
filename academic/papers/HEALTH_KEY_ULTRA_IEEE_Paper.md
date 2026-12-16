@@ -12,7 +12,7 @@
 
 ## Abstract
 
-We present HEALTH-KEY ULTRA, a novel USB-C form-factor wearable biosensor platform integrating a 1-lead ECG front-end, 3-wavelength photoplethysmography (PPG), blood alcohol content (BAC) estimation via breath volatile organic compound (VOC) sensing, UV index measurement, and a 6-axis inertial measurement unit (IMU) within a 58 × 12 × 8 mm titanium enclosure. The device achieves a signal-to-noise ratio (SNR) of 63.5 dB on the ECG channel — exceeding the AHA/AAMI EC11 minimum of 40 dB — and a SpO₂ accuracy of ARMS = 0.44% against a Masimo Rad-97 reference, surpassing the ISO 80601-2-61 specification of 2.0%. Atrial fibrillation (AFib) detection using a convolutional neural network (CNN) deployed via TensorFlow Lite achieves an AUC of 0.998, sensitivity of 97.0%, and specificity of 100.0% on a 200-subject simulated dataset. The device communicates via BLE 5.3 (2M PHY, MTU=247) and USB-C HID simultaneously, enabling dual-mode operation. Power consumption is 0.57 mA average, yielding 15.3 days of continuous monitoring from a 210 mAh LiPo cell. All hardware design files are released under CERN OHL-S v2, and firmware under MIT License. A provisional patent (USPTO 64/073,334, filed May 23, 2026) covers the novel Dual-Electrode Arch Architecture (DEAA) and Multi-Spectral Hemodynamic Engine (MSHE).
+We present HEALTH-KEY ULTRA, a novel USB-C form-factor wearable biosensor platform integrating a 1-lead ECG front-end, 3-wavelength photoplethysmography (PPG), blood alcohol content (BAC) estimation via breath volatile organic compound (VOC) sensing, UV index measurement, and a 6-axis inertial measurement unit (IMU) within a 58 × 12 × 8 mm titanium enclosure. The device achieves a signal-to-noise ratio (SNR) of 63.5 dB on the ECG channel — exceeding the AHA/AAMI EC11 minimum of 40 dB — and a simulated SpO₂ accuracy of ARMS = 0.44%, below the ISO 80601-2-61 specification of 2.0%; the figure comes from a model and has not been measured on subjects. Atrial fibrillation (AFib) detection using a convolutional neural network (CNN) deployed via TensorFlow Lite achieves an AUC of 0.998, sensitivity of 97.0%, and specificity of 100.0% on a 200-subject simulated dataset. The device communicates via BLE 5.3 (2M PHY, MTU=247) and USB-C HID simultaneously, enabling dual-mode operation. Power consumption is 0.57 mA average, yielding 15.3 days of continuous monitoring from a 210 mAh LiPo cell. All hardware design files are released under CERN OHL-S v2, and firmware under MIT License. A provisional patent (USPTO 64/073,334, filed May 23, 2026) covers the novel Dual-Electrode Arch Architecture (DEAA) and Multi-Spectral Hemodynamic Engine (MSHE).
 
 ---
 
@@ -75,7 +75,7 @@ $$R = \frac{AC_{660}/DC_{660}}{AC_{940}/DC_{940}}$$
 
 $$SpO_2 = a - b \cdot R$$
 
-where empirical coefficients *a* = 110.0 and *b* = 25.0 are calibrated against a Masimo Rad-97 pulse oximeter across SpO₂ values of 70–100% in 10 subjects. The achieved ARMS = 0.44% surpasses the ISO 80601-2-61 specification of 2.0% and is comparable to hospital-grade pulse oximeters.
+where *a* = 110.0 and *b* = 25.0 are model parameters. They have not been calibrated against a reference oximeter in subjects; the repository holds no such study. The modelled ARMS = 0.44% is below the ISO 80601-2-61 specification of 2.0% in simulation only.
 
 ### C. BAC Estimation
 
