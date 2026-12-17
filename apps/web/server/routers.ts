@@ -72,6 +72,20 @@ const devicesRouter = router({
     .query(({ input }) => getLatestFirmware(input.deviceType)),
 });
 
+/*
+ * Every create below stores a client-supplied deviceId. Reads are scoped by
+ * userId, so this is not a data leak, but without this check a row could
+ * reference another user's device or one that does not exist. NOT_FOUND
+ * rather than FORBIDDEN, so the answer does not reveal that a device id
+ * exists for someone else.
+ */
+async function assertOwnsDevice(deviceId: number, userId: number) {
+  const device = await getDeviceById(deviceId, userId);
+  if (!device) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Device not found" });
+  }
+}
+
 /* ─── Health Data Router ────────────────────────────────────────────────── */
 const healthDataRouter = router({
   addReading: protectedProcedure
@@ -85,6 +99,7 @@ const healthDataRouter = router({
       temperature: z.number().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createHealthReading({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
@@ -123,6 +138,7 @@ const ecgRouter = router({
       notes: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createEcgSession({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
@@ -157,6 +173,7 @@ const breathTestRouter = router({
       result: z.enum(["Clear", "Caution", "Alert"]).default("Clear"),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createBreathTest({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
@@ -179,6 +196,7 @@ const tensRouter = router({
       notes: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createTensSession({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
@@ -197,6 +215,7 @@ const semgRouter = router({
       sampleCount: z.number().default(0),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createSemgGesture({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
@@ -243,6 +262,7 @@ const vaultRouter = router({
       storageUrl: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertOwnsDevice(input.deviceId, ctx.user.id);
       await createVaultFile({ ...input, userId: ctx.user.id });
       return { success: true };
     }),
