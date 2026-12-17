@@ -69,5 +69,43 @@ class TestClarkeZoneD(unittest.TestCase):
         self.assertGreater(result["zone_counts"][4], 0, "No Zone E points")
 
 
+class TestClarkeZoneALowGlucose(unittest.TestCase):
+    """Zone A for reference < 70 mg/dL must use ±15 mg/dL absolute criterion."""
+
+    def _zone_for(self, ref, dev):
+        result = clarke_error_grid(np.array([ref]), np.array([dev]))
+        counts = result["zone_counts"]
+        for z in range(5):
+            if counts[z] == 1:
+                return z
+        raise AssertionError(f"No zone assigned for ref={ref}, dev={dev}")
+
+    def test_low_ref_within_15_is_zone_a(self):
+        """ref=65, dev=79 → |diff|=14 ≤ 15 → Zone A."""
+        self.assertEqual(self._zone_for(65.0, 79.0), 0,
+                         "ref=65, dev=79 should be Zone A (within ±15 mg/dL)")
+
+    def test_low_ref_both_low_is_zone_a(self):
+        """ref=65, dev=65 → Zone A."""
+        self.assertEqual(self._zone_for(65.0, 65.0), 0)
+
+    def test_low_ref_outside_15_is_not_zone_a(self):
+        """ref=65, dev=81 → |diff|=16 > 15 → not Zone A."""
+        self.assertNotEqual(self._zone_for(65.0, 81.0), 0,
+                            "ref=65, dev=81 should NOT be Zone A (outside ±15 mg/dL)")
+
+    def test_high_ref_still_uses_pct(self):
+        """ref=100, dev=121 → |diff|/ref=0.21 > 0.20 → not Zone A."""
+        self.assertNotEqual(self._zone_for(100.0, 121.0), 0,
+                            "ref=100, dev=121 should not be Zone A (>20% relative)")
+
+    def test_boundary_ref_70_uses_pct(self):
+        """ref=70 is at the boundary; uses ±20% relative criterion."""
+        # dev=84 → |diff|/ref = 14/70 = 0.20 → Zone A (exactly 20%)
+        self.assertEqual(self._zone_for(70.0, 84.0), 0)
+        # dev=85 → |diff|/ref = 15/70 ≈ 0.214 > 0.20 → not Zone A
+        self.assertNotEqual(self._zone_for(70.0, 85.0), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

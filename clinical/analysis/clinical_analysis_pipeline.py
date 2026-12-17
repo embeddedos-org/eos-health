@@ -158,7 +158,10 @@ def clarke_error_grid(reference_glucose: np.ndarray, device_glucose: np.ndarray,
 
     for i, (ref, dev) in enumerate(zip(reference_glucose, device_glucose)):
         # Zone A: clinically accurate
-        if (ref <= 70 and dev <= 70) or abs(dev - ref) / ref <= 0.20:
+        # Clarke standard: for ref < 70 mg/dL, Zone A is ±15 mg/dL absolute;
+        # for ref >= 70 mg/dL, Zone A is ±20% relative.
+        if (ref < 70 and abs(dev - ref) <= 15) or \
+           (ref >= 70 and abs(dev - ref) / ref <= 0.20):
             zones[i] = 0  # A
         # Zone E: clinically dangerous
         elif (ref >= 180 and dev <= 70) or (ref <= 70 and dev >= 180):
