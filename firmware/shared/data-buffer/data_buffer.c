@@ -30,8 +30,15 @@ LOG_MODULE_REGISTER(data_buffer, LOG_LEVEL_INF);
 /* ── NVM layout ─────────────────────────────────────────────── */
 #define DATA_BUF_PARTITION_ID   FIXED_PARTITION_ID(data_buffer_partition)
 #define DATA_BUF_SIZE           (44 * 1024U)  /* 44 KB */
-#define DATA_BUF_MAGIC          0xDA7AB0FFU
-#define DATA_BUF_HEADER_SIZE    16U
+/* Layout 2. The magic names the layout, not only the module: layout 1
+ * (0xDA7AB0FFU) started its records at offset 16 while the header written at
+ * offset 0 is 32 bytes, so each header save overwrote the first record. A
+ * layout-1 partition is not read with layout-2 rules; data_buffer_init()
+ * starts it fresh. */
+#define DATA_BUF_MAGIC          0xDA7AB002U
+#define DATA_BUF_MAGIC_LAYOUT_1 0xDA7AB0FFU
+/* Records start where the header ends. */
+#define DATA_BUF_HEADER_SIZE    ((uint32_t)sizeof(data_buf_header_t))
 
 /* ── Record format ──────────────────────────────────────────── */
 /* Each record: [type:1][flags:1][len:2][timestamp_ms:4][data:len][crc16:2] */
@@ -80,7 +87,11 @@ int data_buffer_init(void)
         LOG_INF("Data buffer restored: %u records, %u bytes",
                 buf_state.record_count, buf_state.bytes_used);
     } else {
-        /* First boot — erase and init */
+        if (hdr.magic == DATA_BUF_MAGIC_LAYOUT_1) {
+            LOG_WRN("Data buffer has the layout-1 format: discarding %u records",
+                    hdr.record_count);
+        }
+        /* First boot, or a layout this code does not read — erase and init */
         flash_area_erase(buf_state.fa, 0, DATA_BUF_SIZE);
         buf_state.write_offset = DATA_BUF_HEADER_SIZE;
         buf_state.read_offset  = DATA_BUF_HEADER_SIZE;

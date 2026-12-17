@@ -145,6 +145,93 @@ ZTEST(data_buffer, test_sync_paused_on_eagain_keeps_unacked_records)
 	zassert_equal(captured_type, SENSOR_TYPE_HR);
 }
 
+/* ── header reserve (#121) ────────────────────────────────────────── */
+
+static uint8_t  first_data[128];
+static uint16_t first_len;
+static sensor_type_t first_type;
+static uint8_t  first_flags;
+static int      first_calls;
+
+static int first_record_cb(sensor_type_t type, uint8_t flags,
+			   const uint8_t *data, uint16_t len,
+			   uint32_t timestamp_ms)
+{
+	ARG_UNUSED(timestamp_ms);
+
+	if (first_calls == 0) {
+		first_type = type;
+		first_flags = flags;
+		first_len = len;
+		memcpy(first_data, data, len);
+	}
+	first_calls++;
+	return 0;
+}
+
+/* The header is saved on every 10th record. It is 32 bytes at offset 0, and
+ * the records used to start at offset 16, so that save overwrote the first
+ * record and sync could not deliver it. */
+ZTEST(data_buffer, test_header_save_keeps_first_record)
+{
+	uint8_t first[] = {'F', 'I', 'R', 'S', 'T'};
+	uint8_t later[] = {0x01, 0x02};
+
+	zassert_equal(data_buffer_init(), 0);
+	data_buffer_clear();
+
+	zassert_equal(data_buffer_write(SENSOR_TYPE_ECG, DATA_FLAG_ALERT,
+					first, sizeof(first)), 0);
+	for (int i = 0; i < 9; i++) {
+		zassert_equal(data_buffer_write(SENSOR_TYPE_HR, 0, later,
+						sizeof(later)), 0);
+	}
+	zassert_equal(data_buffer_get_record_count(), 10U);
+
+	first_calls = 0;
+	zassert_equal(data_buffer_sync_start(first_record_cb), 0);
+	zassert_equal(first_calls, 10);
+	zassert_equal(first_type, SENSOR_TYPE_ECG);
+	zassert_equal(first_flags, DATA_FLAG_ALERT);
+	zassert_equal(first_len, sizeof(first));
+	zassert_mem_equal(first_data, first, sizeof(first));
+}
+
+/* A partition written with the layout-1 format (magic 0xDA7AB0FF, records
+ * from offset 16) is not read with the current rules: init starts it fresh. */
+ZTEST(data_buffer, test_init_discards_layout_1_partition)
+{
+	const struct flash_area *fa;
+	data_buf_header_t old_hdr = {
+		.magic        = 0xDA7AB0FFU,
+		.write_offset = 16U + 3U * 12U,
+		.read_offset  = 16U,
+		.record_count = 3U,
+		.bytes_used   = 3U * 12U,
+	};
+	uint8_t payload[] = {7, 7};
+
+	zassert_equal(flash_area_open(FIXED_PARTITION_ID(data_buffer_partition),
+				      &fa), 0);
+	zassert_equal(flash_area_erase(fa, 0, fa->fa_size), 0);
+	zassert_equal(flash_area_write(fa, 0, &old_hdr, sizeof(old_hdr)), 0);
+	flash_area_close(fa);
+
+	zassert_equal(data_buffer_init(), 0);
+	zassert_equal(data_buffer_get_record_count(), 0U);
+	zassert_equal(data_buffer_get_bytes_used(), 0U);
+
+	/* The fresh buffer works, and a second init restores it. */
+	zassert_equal(data_buffer_write(SENSOR_TYPE_HR, 0, payload,
+					sizeof(payload)), 0);
+	capture_calls = 0;
+	zassert_equal(data_buffer_sync_start(capture_cb), 0);
+	zassert_equal(capture_calls, 1);
+	zassert_equal(captured_type, SENSOR_TYPE_HR);
+	zassert_equal(data_buffer_init(), 0);
+	zassert_equal(data_buffer_get_record_count(), 0U);
+}
+
 /* ── overflow ─────────────────────────────────────────────────────── */
 
 ZTEST(data_buffer, test_overflow_noncritical_sets_flag_and_enobufs)
