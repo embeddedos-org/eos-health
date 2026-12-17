@@ -96,11 +96,14 @@ void bp_on_ppg_sample(uint32_t ir_raw, uint32_t ppg_sample_idx)
 
             /* Compute PTT */
             if (bp.last_r_peak_sample > 0) {
-                /* Convert ECG sample index to ms */
-                uint32_t r_ms   = (bp.last_r_peak_sample * 1000U) / BP_ECG_FS;
-                uint32_t ppg_ms = (ppg_sample_idx * 1000U) / BP_PPG_FS;
+                /* Convert ECG sample index to ms. 64-bit products: in 32
+                 * bits, sample * 1000 wrapped after 4,294,967 ECG samples
+                 * (2.3 h at 512 Hz), every PTT then fell outside the valid
+                 * window and BP stopped updating until reboot. */
+                int64_t r_ms   = ((int64_t)bp.last_r_peak_sample * 1000) / BP_ECG_FS;
+                int64_t ppg_ms = ((int64_t)ppg_sample_idx * 1000) / BP_PPG_FS;
 
-                int32_t ptt_ms = (int32_t)ppg_ms - (int32_t)r_ms;
+                int64_t ptt_ms = ppg_ms - r_ms;
 
                 if (ptt_ms >= BP_PTT_MIN_MS && ptt_ms <= BP_PTT_MAX_MS) {
                     if (bp.ptt_count < 30) {
