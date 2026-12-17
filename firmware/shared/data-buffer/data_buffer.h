@@ -68,7 +68,8 @@ bool     data_buffer_is_overflow(void);
 
 static void data_buffer_save_header(void);
 /* Returns 0 if a non-critical record was dropped, -ENOBUFS if all
- * buffered records are critical. Called with the buffer mutex held. */
+ * buffered records are critical or a corrupt record comes before the first
+ * non-critical one. Called with the buffer mutex held. */
 static int data_buffer_drop_oldest_noncritical(void);
 
 #endif /* EOS_DATA_BUFFER_H */

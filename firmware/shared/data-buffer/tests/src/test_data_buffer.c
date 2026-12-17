@@ -151,9 +151,10 @@ ZTEST(data_buffer, test_sync_paused_on_eagain_keeps_unacked_records)
 /* Store one record at off as [type][flags][len:2][ts:4][data][crc16:2],
  * the format data_buffer_write() uses. */
 static void put_record(const struct flash_area *fa, uint32_t off, uint8_t type,
-		       uint16_t len_field, const uint8_t *data, uint16_t len)
+		       uint8_t flags, uint16_t len_field, const uint8_t *data,
+		       uint16_t len)
 {
-	uint8_t hdr[8] = {type, 0, (uint8_t)(len_field & 0xFF),
+	uint8_t hdr[8] = {type, flags, (uint8_t)(len_field & 0xFF),
 			  (uint8_t)(len_field >> 8), 1, 0, 0, 0};
 	uint16_t crc = crc16_ccitt(0xFFFF, hdr, sizeof(hdr));
 
@@ -193,8 +194,9 @@ ZTEST(data_buffer, test_sync_rejects_corrupt_record_length)
 	hdr.record_count = 2U;
 	zassert_equal(flash_area_erase(fa, 0, fa->fa_size), 0);
 	zassert_equal(flash_area_write(fa, 0, &hdr, 16), 0);
-	put_record(fa, start, SENSOR_TYPE_HR, sizeof(good), good, sizeof(good));
-	put_record(fa, start + good_total, SENSOR_TYPE_ECG, 600U, junk,
+	put_record(fa, start, SENSOR_TYPE_HR, 0, sizeof(good), good,
+		   sizeof(good));
+	put_record(fa, start + good_total, SENSOR_TYPE_ECG, 0, 600U, junk,
 		   sizeof(junk));
 	flash_area_close(fa);
 
@@ -217,6 +219,63 @@ ZTEST(data_buffer, test_sync_rejects_corrupt_record_length)
 	zassert_equal(data_buffer_sync_start(capture_cb), 0);
 	zassert_equal(capture_calls, 1);
 	zassert_equal(captured_type, SENSOR_TYPE_SPO2);
+}
+
+/* A full buffer whose oldest record is critical and whose next record has a
+ * corrupt length. A critical write must drop a non-critical record to fit,
+ * but the scan meets the corrupt one first. It used to take that record as
+ * the victim: it moved read_offset by the corrupt length, took it off
+ * bytes_used and accepted the write, losing the critical record from the
+ * chain. Now nothing is dropped, the write is refused, and the next sync
+ * sends the critical record and discards the corrupt one. */
+ZTEST(data_buffer, test_drop_stops_at_corrupt_record_length)
+{
+	const struct flash_area *fa;
+	data_buf_header_t hdr;
+	uint8_t crit[] = {0xC1, 0xC2};
+	uint8_t junk[16];
+	/* Past any header size, so the full header can be written as well. */
+	const uint32_t start = 64U;
+	const uint32_t crit_total = 8U + sizeof(crit) + 2U;
+	/* Full enough that a 12-byte critical write must drop something. */
+	const uint32_t used = 44U * 1024U - 12U;
+
+	memset(junk, 0x5A, sizeof(junk));
+	zassert_equal(data_buffer_init(), 0);
+	data_buffer_clear();
+	zassert_equal(flash_area_open(FIXED_PARTITION_ID(data_buffer_partition),
+				      &fa), 0);
+	zassert_equal(flash_area_read(fa, 0, &hdr, sizeof(hdr)), 0);
+
+	hdr.read_offset  = start;
+	hdr.write_offset = start + crit_total + 8U + sizeof(junk) + 2U;
+	hdr.record_count = 2U;
+	hdr.bytes_used   = used;
+	zassert_equal(flash_area_erase(fa, 0, fa->fa_size), 0);
+	zassert_equal(flash_area_write(fa, 0, &hdr, sizeof(hdr)), 0);
+	put_record(fa, start, SENSOR_TYPE_ECG, DATA_FLAG_CRITICAL, sizeof(crit),
+		   crit, sizeof(crit));
+	put_record(fa, start + crit_total, SENSOR_TYPE_HR, 0, 600U, junk,
+		   sizeof(junk));
+	flash_area_close(fa);
+
+	zassert_equal(data_buffer_init(), 0);
+	zassert_equal(data_buffer_get_record_count(), 2U);
+	zassert_equal(data_buffer_get_bytes_used(), used);
+
+	zassert_equal(data_buffer_write(SENSOR_TYPE_SPO2, DATA_FLAG_CRITICAL,
+					crit, sizeof(crit)), -ENOBUFS);
+	zassert_equal(data_buffer_get_record_count(), 2U);
+	zassert_equal(data_buffer_get_bytes_used(), used);
+	zassert_true(data_buffer_is_overflow());
+
+	capture_calls = 0;
+	zassert_equal(data_buffer_sync_start(capture_cb), -EIO);
+	zassert_equal(capture_calls, 1);
+	zassert_equal(captured_type, SENSOR_TYPE_ECG);
+	zassert_equal(captured_flags, DATA_FLAG_CRITICAL);
+	zassert_mem_equal(captured_data, crit, sizeof(crit));
+	zassert_equal(data_buffer_get_record_count(), 0U);
 }
 
 /* ── overflow ─────────────────────────────────────────────────────── */
