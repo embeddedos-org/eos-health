@@ -16,6 +16,7 @@
  */
 #include <zephyr/ztest.h>
 #include <zephyr/storage/flash_map.h>
+#include <zephyr/sys/crc.h>
 #include <string.h>
 
 #include "data_buffer.h"
@@ -143,6 +144,79 @@ ZTEST(data_buffer, test_sync_paused_on_eagain_keeps_unacked_records)
 	zassert_equal(data_buffer_sync_start(capture_cb), 0);
 	zassert_equal(capture_calls, 1);
 	zassert_equal(captured_type, SENSOR_TYPE_HR);
+}
+
+/* ── corrupt record length (#134) ─────────────────────────────────── */
+
+/* Store one record at off as [type][flags][len:2][ts:4][data][crc16:2],
+ * the format data_buffer_write() uses. */
+static void put_record(const struct flash_area *fa, uint32_t off, uint8_t type,
+		       uint16_t len_field, const uint8_t *data, uint16_t len)
+{
+	uint8_t hdr[8] = {type, 0, (uint8_t)(len_field & 0xFF),
+			  (uint8_t)(len_field >> 8), 1, 0, 0, 0};
+	uint16_t crc = crc16_ccitt(0xFFFF, hdr, sizeof(hdr));
+
+	crc = crc16_ccitt(crc, data, len);
+	zassert_equal(flash_area_write(fa, off, hdr, sizeof(hdr)), 0);
+	zassert_equal(flash_area_write(fa, off + sizeof(hdr), data, len), 0);
+	zassert_equal(flash_area_write(fa, off + sizeof(hdr) + len, &crc, 2), 0);
+}
+
+/* A record whose stored length is above RECORD_MAX_DATA (128) is corrupt:
+ * data_buffer_write() refuses such records. Sync used to read that many
+ * bytes into a 128-byte stack buffer. Now it sends the records before the
+ * corrupt one, discards the rest, and reports -EIO. */
+ZTEST(data_buffer, test_sync_rejects_corrupt_record_length)
+{
+	const struct flash_area *fa;
+	data_buf_header_t hdr;
+	uint8_t good[] = {0x11, 0x22};
+	uint8_t junk[16];
+
+	memset(junk, 0x5A, sizeof(junk));
+
+	/* Take the magic and the first record offset from a freshly cleared
+	 * buffer, so the test does not depend on the layout's constants. */
+	zassert_equal(data_buffer_init(), 0);
+	data_buffer_clear();
+	zassert_equal(flash_area_open(FIXED_PARTITION_ID(data_buffer_partition),
+				      &fa), 0);
+	zassert_equal(flash_area_read(fa, 0, &hdr, sizeof(hdr)), 0);
+	uint32_t start = hdr.read_offset;
+	uint32_t good_total = 8U + sizeof(good) + 2U;
+
+	/* Two records: a valid one, then one whose length field says 600.
+	 * Only magic..record_count (16 bytes) of the header is written, so it
+	 * cannot overlap the first record in any layout. */
+	hdr.write_offset = start + good_total + 8U + sizeof(junk) + 2U;
+	hdr.record_count = 2U;
+	zassert_equal(flash_area_erase(fa, 0, fa->fa_size), 0);
+	zassert_equal(flash_area_write(fa, 0, &hdr, 16), 0);
+	put_record(fa, start, SENSOR_TYPE_HR, sizeof(good), good, sizeof(good));
+	put_record(fa, start + good_total, SENSOR_TYPE_ECG, 600U, junk,
+		   sizeof(junk));
+	flash_area_close(fa);
+
+	zassert_equal(data_buffer_init(), 0);
+	zassert_equal(data_buffer_get_record_count(), 2U);
+
+	capture_calls = 0;
+	zassert_equal(data_buffer_sync_start(capture_cb), -EIO);
+	zassert_equal(capture_calls, 1);
+	zassert_equal(captured_type, SENSOR_TYPE_HR);
+	zassert_equal(captured_len, sizeof(good));
+	zassert_mem_equal(captured_data, good, sizeof(good));
+	zassert_equal(data_buffer_get_record_count(), 0U);
+	zassert_true(data_buffer_is_overflow());
+
+	/* The buffer is usable again. */
+	zassert_equal(data_buffer_write(SENSOR_TYPE_SPO2, 0, good,
+					sizeof(good)), 0);
+	capture_calls = 0;
+	zassert_equal(data_buffer_sync_start(capture_cb), 0);
+	zassert_equal(capture_calls, 1);
+	zassert_equal(captured_type, SENSOR_TYPE_SPO2);
 }
 
 /* ── overflow ─────────────────────────────────────────────────────── */

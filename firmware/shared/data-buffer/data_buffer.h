@@ -52,6 +52,13 @@ typedef int (*data_buffer_sync_cb_t)(sensor_type_t type, uint8_t flags,
 int      data_buffer_init(void);
 int      data_buffer_write(sensor_type_t type, uint8_t flags,
                             const uint8_t *data, uint16_t len);
+/**
+ * @brief Send every buffered record to @p cb, oldest first, then clear.
+ * @return 0 when all records were sent, -EAGAIN if @p cb paused the sync
+ *         (the unsent records stay buffered), -EIO if a corrupt record was
+ *         found: the records before it were sent, the rest are discarded and
+ *         data_buffer_is_overflow() is true.
+ */
 int      data_buffer_sync_start(data_buffer_sync_cb_t cb);
 void     data_buffer_clear(void);
 
