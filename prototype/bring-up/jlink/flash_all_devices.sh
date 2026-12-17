@@ -30,26 +30,36 @@ LOG_DIR="$REPO_ROOT/prototype/bring-up/logs"
 mkdir -p "$LOG_DIR"
 
 # ── Device Configuration ──────────────────────────────────────────────────────
-declare -A DEVICE_MCU=(
-    ["health-key-ultra"]="NRF52840_XXAA"
-    ["health-band-neuro"]="NRF52840_XXAA"
-    ["health-ring"]="NRF52840_XXAA"
-    ["health-lab"]="NRF52833_XXAA"
-)
+# Lookup functions rather than associative arrays: `declare -A` needs bash 4,
+# and macOS ships bash 3.2 as /bin/bash, where the script died at the first
+# lookup under `set -u`. Each returns non-zero for an unknown device.
+# The J-Link SWD clock is 4000 kHz for every device (see write_uicr).
+DEVICES="health-key-ultra health-band-neuro health-ring health-lab"
 
-declare -A DEVICE_CLOCK=(
-    ["health-key-ultra"]="4000"
-    ["health-band-neuro"]="4000"
-    ["health-ring"]="4000"
-    ["health-lab"]="4000"
-)
+device_mcu() {
+    case "$1" in
+        health-key-ultra|health-band-neuro|health-ring) echo "NRF52840_XXAA" ;;
+        health-lab) echo "NRF52833_XXAA" ;;
+        *) return 1 ;;
+    esac
+}
 
-declare -A DEVICE_SOFTDEVICE=(
-    ["health-key-ultra"]="s140"
-    ["health-band-neuro"]="s140"
-    ["health-ring"]="s140"
-    ["health-lab"]="s140"
-)
+device_softdevice() {
+    case "$1" in
+        health-key-ultra|health-band-neuro|health-ring|health-lab) echo "s140" ;;
+        *) return 1 ;;
+    esac
+}
+
+device_type_id() {
+    case "$1" in
+        health-key-ultra)  echo "0x454B5501" ;;  # EKU\x01
+        health-band-neuro) echo "0x454E4E01" ;;  # ENN\x01
+        health-ring)       echo "0x45524701" ;;  # ERG\x01
+        health-lab)        echo "0x454C4201" ;;  # ELB\x01
+        *) return 1 ;;
+    esac
+}
 
 # ── Colors ────────────────────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -93,7 +103,8 @@ EOF
 # ── Erase Device ─────────────────────────────────────────────────────────────
 erase_device() {
     local device="$1"
-    local mcu="${DEVICE_MCU[$device]}"
+    local mcu
+    mcu=$(device_mcu "$device")
     log "Erasing $device ($mcu)..."
     nrfjprog --eraseall -f NRF52 2>&1 | tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log"
     ok "Erase complete"
@@ -102,7 +113,8 @@ erase_device() {
 # ── Flash SoftDevice ──────────────────────────────────────────────────────────
 flash_softdevice() {
     local device="$1"
-    local sd="${DEVICE_SOFTDEVICE[$device]}"
+    local sd
+    sd=$(device_softdevice "$device")
     local sd_hex="$REPO_ROOT/firmware/softdevice/${sd}_nrf52_7.3.0_softdevice.hex"
 
     if [[ ! -f "$sd_hex" ]]; then
@@ -122,7 +134,8 @@ flash_softdevice() {
 flash_application() {
     local device="$1"
     local hex_file="$2"
-    local mcu="${DEVICE_MCU[$device]}"
+    local mcu
+    mcu=$(device_mcu "$device")
 
     if [[ ! -f "$hex_file" ]]; then
         # Look for latest build
@@ -170,14 +183,8 @@ write_uicr() {
     # [0x08]: Serial number (lower 32 bits)
     # [0x0C]: Serial number (upper 32 bits)
 
-    declare -A DEVICE_TYPE_ID=(
-        ["health-key-ultra"]="0x454B5501"   # EKU\x01
-        ["health-band-neuro"]="0x454E4E01"  # ENN\x01
-        ["health-ring"]="0x45524701"        # ERG\x01
-        ["health-lab"]="0x454C4201"         # ELB\x01
-    )
-
-    local type_id="${DEVICE_TYPE_ID[$device]}"
+    local type_id
+    type_id=$(device_type_id "$device")
     local hw_rev="0x00010000"  # v1.0.0
 
     # Convert serial string to 64-bit integer
@@ -186,7 +193,7 @@ write_uicr() {
     local sn_lo="0x${sn_hash:8:8}"
     local sn_hi="0x${sn_hash:0:8}"
 
-    JLinkExe -device "${DEVICE_MCU[$device]}" -if SWD -speed 4000 \
+    JLinkExe -device "$(device_mcu "$device")" -if SWD -speed 4000 \
         -CommanderScript /dev/stdin <<EOF 2>&1 | tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log"
 w4 0x10001080 $type_id
 w4 0x10001084 $hw_rev
@@ -266,8 +273,8 @@ main() {
         echo "Usage: $0 <device|all> [firmware.hex] [serial_number]"
         echo ""
         echo "Devices:"
-        for d in "${!DEVICE_MCU[@]}"; do
-            echo "  $d (${DEVICE_MCU[$d]})"
+        for d in $DEVICES; do
+            echo "  $d ($(device_mcu "$d"))"
         done
         exit 1
     fi
@@ -275,11 +282,11 @@ main() {
     check_deps
 
     if [[ "$target" == "all" ]]; then
-        for device in health-key-ultra health-band-neuro health-ring health-lab; do
+        for device in $DEVICES; do
             flash_device "$device" "$hex_file" "$serial"
         done
     else
-        if [[ -z "${DEVICE_MCU[$target]:-}" ]]; then
+        if ! device_mcu "$target" >/dev/null; then
             error "Unknown device: $target"
         fi
         flash_device "$target" "$hex_file" "$serial"
