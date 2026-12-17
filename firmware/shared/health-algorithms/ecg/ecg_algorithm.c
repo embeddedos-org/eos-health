@@ -145,11 +145,15 @@ void ecg_process_sample(int16_t raw_uv)
         /* Compute RR interval */
         if (ecg.last_qrs_sample > 0) {
             uint32_t rr_samples = ecg.sample_count - ecg.last_qrs_sample;
-            uint16_t rr_ms = (uint16_t)((rr_samples * 1000U) / ECG_FS);
+            /* Range-check before narrowing. A uint16_t RR wrapped every
+             * 65.536 s, so a lead-off gap of N x 65.536 s + 0.2-2 s passed the
+             * check below as a real beat; the 64-bit product also keeps
+             * rr_samples * 1000 from wrapping after 2.3 h without a QRS. */
+            uint64_t rr_ms = ((uint64_t)rr_samples * 1000U) / ECG_FS;
 
             /* Sanity check: 200ms < RR < 2000ms (30–300 BPM) */
             if (rr_ms >= 200 && rr_ms <= 2000) {
-                ecg.rr_buf[ecg.rr_idx % RR_BUFFER_SIZE] = rr_ms;
+                ecg.rr_buf[ecg.rr_idx % RR_BUFFER_SIZE] = (uint16_t)rr_ms;
                 ecg.rr_idx++;
                 if (ecg.rr_count < RR_BUFFER_SIZE) ecg.rr_count++;
             }
