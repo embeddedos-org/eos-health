@@ -1,3 +1,4 @@
+import { summarizeSessionAnomalies } from "@/lib/ecgAnomalies";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { useSimulation } from "@/hooks/useSimulation";
@@ -63,6 +64,11 @@ export default function ECGViewer() {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Server timestamp of the last health frame before recording started. The
+  // anomaly log runs from the moment the socket connects, and its timestamps
+  // come from the simulation server, so the session window is measured on
+  // that clock rather than the browser's.
+  const recordingSince = useRef(0);
 
   const sim = useSimulation();
   const { data: sessions = [] } = trpc.ecg.getSessions.useQuery({ limit: 10 });
@@ -111,15 +117,11 @@ export default function ECGViewer() {
   const handleStop = () => {
     setRecording(false);
     cancelAnimationFrame(animRef.current);
-    const anomalyTypes = sim.anomalyLog.map(a => a.anomaly);
     if (activeDevice) {
       saveSession.mutate({
         deviceId: activeDevice.id,
         durationSeconds: elapsed,
-        anomalyCount: sim.anomalyLog.length,
-        hasAfib: anomalyTypes.includes("afib"),
-        hasBradycardia: anomalyTypes.includes("bradycardia"),
-        hasTachycardia: anomalyTypes.includes("tachycardia"),
+        ...summarizeSessionAnomalies(sim.anomalyLog, recordingSince.current),
       });
     }
     setElapsed(0);
@@ -148,7 +150,11 @@ export default function ECGViewer() {
               <Square className="w-3.5 h-3.5" /> Stop & Save
             </Button>
           ) : (
-            <Button size="sm" className="gap-2" onClick={() => { setRecording(true); setElapsed(0); }}>
+            <Button size="sm" className="gap-2" onClick={() => {
+              recordingSince.current = sim.health?.timestamp ?? Date.now();
+              setRecording(true);
+              setElapsed(0);
+            }}>
               <Play className="w-3.5 h-3.5" /> Start Recording
             </Button>
           )}
