@@ -96,6 +96,60 @@ class SuiteChoiceTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, 2)
 
 
+class HardwareModeTest(unittest.TestCase):
+    """#159: --device must not label hard-coded HIL checks as real hardware."""
+
+    def test_device_is_refused_before_any_suite_runs(self):
+        stderr = io.StringIO()
+        # Temp tree, as in the tests above: if the refusal regresses, main()
+        # runs and must not write reports into the repository.
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_file = Path(tmp) / "prototype" / "test-runner" / "run_l3_verification.py"
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch.object(l3, "__file__", str(fake_file)), \
+                     mock.patch.object(l3, "run_hil_ble_test", return_value=BLE_OK) as ble, \
+                     mock.patch.object(l3.subprocess, "run") as run, \
+                     mock.patch.object(sys, "argv",
+                                       ["run_l3_verification.py", "--device", "AA:BB:CC:DD:EE:FF"]), \
+                     contextlib.redirect_stdout(io.StringIO()), \
+                     contextlib.redirect_stderr(stderr), \
+                     self.assertRaises(SystemExit) as cm:
+                    l3.main()
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("real-hardware mode is not implemented", stderr.getvalue())
+        ble.assert_not_called()
+        run.assert_not_called()
+
+    def test_ble_summary_does_not_call_hard_coded_checks_validated(self):
+        captured = {}
+
+        def fake_report(suite_results, *args, **kwargs):
+            captured.update(suite_results)
+            return "report\n"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_file = Path(tmp) / "prototype" / "test-runner" / "run_l3_verification.py"
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch.object(l3, "__file__", str(fake_file)), \
+                     mock.patch.object(l3, "run_hil_ble_test", return_value=BLE_OK), \
+                     mock.patch.object(l3, "generate_l3_report", side_effect=fake_report), \
+                     mock.patch.object(sys, "argv", ["run_l3_verification.py", "--suite", "ble"]), \
+                     contextlib.redirect_stdout(io.StringIO()), \
+                     contextlib.redirect_stderr(io.StringIO()):
+                    l3.main()
+            finally:
+                os.chdir(cwd)
+        summary = captured["BLE Commissioning (HIL)"]["summary"]
+        self.assertNotIn("validated", summary)
+        self.assertIn("no device contacted", summary)
+
+
 class ScriptPathTest(unittest.TestCase):
     """Suite scripts are found relative to the eos-health root, from any cwd."""
 
