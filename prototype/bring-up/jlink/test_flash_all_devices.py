@@ -64,5 +64,34 @@ class BleAdvertisementCheckTest(unittest.TestCase):
         self.assertIn("health-ring FLASH COMPLETE", result.stdout)
 
 
+
+class Bash32CompatibilityTest(unittest.TestCase):
+    """macOS ships bash 3.2 as /bin/bash; CI runs bash 5 and would not notice.
+
+    The script died at `declare -A DEVICE_MCU` on a Mac. Scan for bash-4-only
+    syntax so a regression fails here rather than at a developer's bench.
+    """
+
+    BASH4_ONLY = {
+        "declare -A": "associative arrays",
+        "local -A": "associative arrays",
+        "mapfile": "mapfile/readarray",
+        "readarray": "mapfile/readarray",
+        "${!": "indirect expansion or array key listing (bash 3.2 has only ${!name})",
+        ",,}": "lower-case expansion",
+        "^^}": "upper-case expansion",
+        "|&": "pipe stderr shorthand",
+    }
+
+    def test_no_bash4_only_syntax(self):
+        found = []
+        for n, line in enumerate(SCRIPT.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#", 1)[0] if not line.lstrip().startswith("#!") else ""
+            for token, what in self.BASH4_ONLY.items():
+                if token in code:
+                    found.append(f"line {n}: {what}: {line.strip()}")
+        self.assertEqual(found, [], "bash-4-only syntax in flash_all_devices.sh")
+
+
 if __name__ == "__main__":
     unittest.main()
