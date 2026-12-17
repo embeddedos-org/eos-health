@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { appendAnomalyFrame, type AnomalyEntry } from "@/lib/ecgAnomalies";
 
 export interface HealthPayload {
   heartRate: number;
@@ -58,7 +59,9 @@ export function useSimulation() {
   const [ecgBuffer, setEcgBuffer] = useState<number[]>([]);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [breathResult, setBreathResult] = useState<BreathResult | null>(null);
-  const [anomalyLog, setAnomalyLog] = useState<Array<{ anomaly: string; timestamp: number }>>([]);
+  const [anomalyLog, setAnomalyLog] = useState<AnomalyEntry[]>([]);
+  // The previous health frame's anomaly, to tell one long episode from two.
+  const prevFrameAnomaly = useRef<string | null>(null);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
@@ -69,6 +72,8 @@ export function useSimulation() {
 
     ws.onopen = () => {
       setConnected(true);
+      // A new connection starts a new simulation: no episode carries over.
+      prevFrameAnomaly.current = null;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
     };
 
@@ -80,13 +85,12 @@ export function useSimulation() {
           const payload = msg.payload as HealthPayload;
           setHealth(payload);
 
-          // Log anomalies
+          // Log anomaly episodes (one entry per episode, not per frame)
+          const previousFrame = prevFrameAnomaly.current;
+          prevFrameAnomaly.current = payload.anomaly ?? null;
           if (payload.anomaly) {
-            setAnomalyLog((prev) => {
-              const last = prev[prev.length - 1];
-              if (last?.anomaly === payload.anomaly) return prev; // dedupe
-              return [...prev.slice(-49), { anomaly: payload.anomaly!, timestamp: payload.timestamp }];
-            });
+            setAnomalyLog((log) =>
+              appendAnomalyFrame(log, previousFrame, payload.anomaly ?? null, payload.timestamp));
           }
         }
 
