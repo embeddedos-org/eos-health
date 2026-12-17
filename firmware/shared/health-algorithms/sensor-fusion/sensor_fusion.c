@@ -183,7 +183,9 @@ static uint8_t sensor_fusion_rule_based_health(void)
     const eos_spo2_result_t *spo2 = spo2_get_result();
     const eos_bp_result_t   *bp   = bp_get_result();
 
-    uint8_t score = 100;
+    /* Signed: the deductions below total up to 115, and a uint8_t wrapped
+     * to 241-255 for the sickest patients before the clamp could see it. */
+    int16_t score = 100;
 
     /* HR: penalize if outside 50–100 BPM */
     if (ecg->heart_rate < 50 || ecg->heart_rate > 100) score -= 10;
