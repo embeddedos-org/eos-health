@@ -326,6 +326,7 @@ def main():
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
 
     packages = []
+    skipped = []
 
     # Determine what to build
     targets = []
@@ -355,11 +356,13 @@ def main():
             bin_path = bins[0] if bins else None
             if not bin_path:
                 print(f"  [SKIP] No binary found for {device}/{tier}")
+                skipped.append(f"{device}/{tier}")
                 continue
         else:
             bin_path = build_firmware(device, tier, args.version)
             if not bin_path:
                 print(f"  [SKIP] Build failed for {device}/{tier}")
+                skipped.append(f"{device}/{tier}")
                 continue
 
         # Add MCUboot header
@@ -370,6 +373,7 @@ def main():
         mcuboot_bin = add_mcuboot_header(bin_path, args.version, slot_size)
         if not mcuboot_bin:
             print(f"  [SKIP] Image does not fit its slot for {device}/{tier}")
+            skipped.append(f"{device}/{tier}")
             continue
 
         # Sign
@@ -399,6 +403,12 @@ def main():
         print(f"{'='*60}")
     else:
         print("\n[ERROR] No packages produced.")
+        sys.exit(1)
+
+    # A release that dropped targets is not a complete release. Exit non-zero
+    # so a script or CI job running --all cannot mistake it for one.
+    if skipped:
+        print(f"\n[ERROR] {len(skipped)} target(s) produced no package: {', '.join(skipped)}")
         sys.exit(1)
 
 
