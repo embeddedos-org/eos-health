@@ -11,16 +11,36 @@ Zone E ("erroneous treatment"): reference is extreme and the device reads
 the *opposite* extreme, so the clinician treats the wrong direction.
 """
 import sys
+import tempfile
 import unittest
+import unittest.mock
+from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent.parent))
+from clinical.analysis import clinical_analysis_pipeline
 from clinical.analysis.clinical_analysis_pipeline import clarke_error_grid
 
 
 class TestClarkeZoneD(unittest.TestCase):
     """Zone D must be reachable and distinct from Zone E."""
+
+    def setUp(self):
+        # clarke_error_grid() always saves its plot to OUTPUT_DIR, which is the
+        # tracked clinical/analysis/results/ when run from the repository root.
+        # Redirect it so the suite never rewrites a committed result.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.output_dir = Path(tmp.name)
+        patcher = unittest.mock.patch.object(
+            clinical_analysis_pipeline, "OUTPUT_DIR", self.output_dir)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_plot_is_written_to_the_redirected_output_dir(self):
+        clarke_error_grid(np.array([120.0]), np.array([118.0]))
+        self.assertTrue((self.output_dir / "clarke_error_grid.png").exists())
 
     def _zone_for(self, ref, dev):
         """Return the zone index (0=A..4=E) for a single point."""
