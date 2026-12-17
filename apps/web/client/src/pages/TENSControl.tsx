@@ -1,4 +1,5 @@
 import { useSimulation } from "@/hooks/useSimulation";
+import { advanceTensTimer, buildTensSessionSave } from "@/lib/tensSession";
 import { trpc } from "@/lib/trpc";
 import { Activity, ChevronRight, Pause, Play, RotateCcw, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -110,10 +111,7 @@ export default function TENSControl() {
   useEffect(() => {
     if (running) {
       timerRef.current = setInterval(() => {
-        setElapsed(e => {
-          if (e + 1 >= duration) { setRunning(false); toast.success("TENS session complete!"); return 0; }
-          return e + 1;
-        });
+        setElapsed(e => advanceTensTimer(e, duration).elapsed);
       }, 1000);
     } else {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -121,14 +119,38 @@ export default function TENSControl() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [running, duration]);
 
-  const handleStop = () => {
+  // Ends the session and stores it. Shared by Stop and by the timer reaching
+  // the session length; a completed session used to reset elapsed to 0 inside
+  // the timer and was never saved.
+  const finishSession = (elapsedSeconds: number) => {
     setRunning(false);
-    if (elapsed > 0) {
-      const deviceId = (activeDevice as any)?.id ?? 1;
-      saveSession.mutate({ deviceId, pulseWidthUs: pw, frequencyHz: freq, amplitudeMa: amp, durationSeconds: elapsed });
+    const session = buildTensSessionSave({
+      deviceId: (activeDevice as any)?.id,
+      elapsedSeconds,
+      pulseWidthUs: pw,
+      frequencyHz: freq,
+      amplitudeMa: amp,
+    });
+    if (session) {
+      saveSession.mutate(session);
+    } else if (elapsedSeconds > 0) {
+      toast.error("No HEALTH-BAND Neuro paired, so this session was not saved");
     }
     setElapsed(0);
   };
+
+  useEffect(() => {
+    if (running && elapsed >= duration) {
+      toast.success("TENS session complete!");
+      // elapsed, not duration: if the length was lowered mid-session, elapsed
+      // is the time actually delivered.
+      finishSession(elapsed);
+    }
+    // finishSession reads the current settings; elapsed reaching duration is
+    // the only trigger, so it is deliberately not a dependency.
+  }, [running, elapsed, duration]);
+
+  const handleStop = () => finishSession(elapsed);
 
   const applyPreset = (p: typeof PRESETS[0]) => {
     setActivePreset(p.id);
