@@ -93,6 +93,14 @@ void tens_run_session(const tens_command_t *cmd)
             cmd->mode, cmd->frequency_hz, cmd->intensity_ma, cmd->duration_s);
 
     /* Safety checks */
+    /* Frequency was never validated: 0 divided by zero below, and above about
+     * 2.4 kHz period_us / 2 - pulse_width_us - 10 underflowed into a
+     * k_busy_wait of about 71 minutes per phase that could not be aborted. */
+    if (cmd->frequency_hz == 0 || cmd->frequency_hz > TENS_MAX_FREQ_HZ) {
+        LOG_ERR("TENS aborted: frequency %u Hz outside 1-%u Hz",
+                cmd->frequency_hz, TENS_MAX_FREQ_HZ);
+        return;
+    }
     if (!tens_check_electrodes()) {
         LOG_ERR("TENS aborted: electrode check failed");
         return;
