@@ -39,10 +39,15 @@ export function getSessionCookieOptions(
   //       ? hostname
   //       : undefined;
 
+  const secure = isSecureRequest(req);
+
   return {
     httpOnly: true,
     path: "/",
-    sameSite: "none",
-    secure: isSecureRequest(req),
+    // Browsers reject a SameSite=None cookie that is not also Secure, so on a
+    // plain-HTTP origin (local development) the session cookie was dropped
+    // and login looped. Fall back to Lax there; HTTPS keeps None.
+    sameSite: secure ? "none" : "lax",
+    secure,
   };
 }
