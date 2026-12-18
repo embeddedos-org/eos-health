@@ -171,10 +171,10 @@ const tensRouter = router({
   saveSession: protectedProcedure
     .input(z.object({
       deviceId: z.number(),
-      pulseWidthUs: z.number().min(50).max(500).default(200),
-      frequencyHz: z.number().min(1).max(150).default(80),
+      pulseWidthUs: z.number().int().min(50).max(500).default(200),
+      frequencyHz: z.number().int().min(1).max(150).default(80),
       amplitudeMa: z.number().min(0).max(80).default(10),
-      durationSeconds: z.number().optional(),
+      durationSeconds: z.number().int().min(0).optional(),
       programName: z.string().optional(),
       notes: z.string().optional(),
     }))
