@@ -194,7 +194,9 @@ def simulate_5wavelength_hba1c(hba1c_pct: float = 5.5, spo2: float = 0.98):
     try:
         conc = np.linalg.solve(E, A_vec)
         hbo2_est, hb_est, hba1c_conc_est = conc
-        hb_total_est = max(hbo2_est + hb_est + hba1c_conc_est, 1e-10)
+        # Same total as the forward model above: hba1c_conc is a fraction
+        # of hb_total = HbO2 + Hb, not a third share added to it.
+        hb_total_est = max(hbo2_est + hb_est, 1e-10)
         hba1c_estimated = np.clip((hba1c_conc_est / hb_total_est) * 100, 4.0, 14.0)
     except np.linalg.LinAlgError:
         hba1c_estimated = hba1c_pct  # fallback
