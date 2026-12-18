@@ -176,7 +176,9 @@ def clarke_error_grid(reference_glucose: np.ndarray, device_glucose: np.ndarray,
 
     zone_counts = {z: int(np.sum(zones == z)) for z in range(5)}
     zone_pct = {z: round(100 * zone_counts[z] / n, 1) for z in range(5)}
-    ab_pct = zone_pct[0] + zone_pct[1]
+    # From the counts, not the rounded percentages: rounding each zone first
+    # can lift 94.96 % to 95.0 % and pass a dataset that misses the spec.
+    ab_pct = 100 * (zone_counts[0] + zone_counts[1]) / n
     iso_passed = ab_pct >= 95.0
 
     # Plot
