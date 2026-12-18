@@ -272,7 +272,7 @@ class EosHealthClient:
             "redirect_uri": redirect_uri,
             "client_id": client_id,
             "client_secret": client_secret,
-        })
+        }, timeout=kwargs.get("timeout", 30))  # same default as __init__
         if resp.status_code != 200:
             raise AuthenticationError(f"Token exchange failed: {resp.text}")
         token_data = resp.json()
