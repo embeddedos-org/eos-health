@@ -497,7 +497,10 @@ def run_full_analysis(data: dict) -> dict:
     analyses = ["hba1c", "blood_pressure", "spo2", "glucose", "afib", "lactate"]
 
     def get_pass(r):
-        for key in ("overall_passed", "iso_80601_passed", "iso_15197_passed", "passed"):
+        # Standard verdicts first: the SpO2 result also carries the
+        # Bland-Altman overall_passed, but its criterion (and step 3/6) is the
+        # ISO 80601-2-61 ARMS check.
+        for key in ("iso_80601_passed", "iso_15197_passed", "overall_passed", "passed"):
             v = r.get(key)
             if v is not None:
                 return bool(v)
