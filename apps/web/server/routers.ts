@@ -36,9 +36,9 @@ const devicesRouter = router({
     .input(z.object({
       deviceType: z.enum(["HEALTH-KEY ULTRA", "HEALTH-BAND Neuro"]),
       name: z.string().min(1).max(128),
-      serialNumber: z.string().optional(),
+      serialNumber: z.string().max(64).optional(),
       connectionType: z.enum(["BLE", "USB-C", "Wi-Fi"]).default("BLE"),
-      firmwareVersion: z.string().optional(),
+      firmwareVersion: z.string().max(32).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       await createDevice({ ...input, userId: ctx.user.id, isConnected: true, lastSeenAt: new Date() });
@@ -52,7 +52,7 @@ const devicesRouter = router({
       connectionType: z.enum(["BLE", "USB-C", "Wi-Fi"]).optional(),
       isConnected: z.boolean().optional(),
       batteryLevel: z.number().min(0).max(100).optional(),
-      firmwareVersion: z.string().optional(),
+      firmwareVersion: z.string().max(32).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
@@ -175,7 +175,7 @@ const tensRouter = router({
       frequencyHz: z.number().min(1).max(150).default(80),
       amplitudeMa: z.number().min(0).max(80).default(10),
       durationSeconds: z.number().optional(),
-      programName: z.string().optional(),
+      programName: z.string().max(64).optional(),
       notes: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
