@@ -164,16 +164,22 @@ def compute_link_budget(distance_m: float, freq_ghz: float = 2.44) -> dict:
 
 def microstrip_impedance(w_mm: float, h_mm: float, er: float, t_mm: float = 0.035) -> float:
     """
-    Compute microstrip characteristic impedance (IPC-2141A formula).
+    Compute microstrip characteristic impedance (Hammerstad/Wheeler closed form).
     w: trace width (mm), h: substrate height (mm), er: relative permittivity
     """
     w_eff = w_mm + t_mm / np.pi * (1 + np.log(4 * np.pi * w_mm / t_mm))
     w_eff = max(w_eff, 0.001)
 
+    # Both closed forms below are defined with the effective permittivity
+    # (field partly in air), not the substrate's er (Hammerstad).
+    u = w_eff / h_mm
+    e_eff = (er + 1) / 2 + (er - 1) / 2 * ((1 + 12 / u) ** -0.5
+                                           + (0.04 * (1 - u) ** 2 if u < 1 else 0))
+
     if w_eff / h_mm < 1:
-        Z0 = (60 / np.sqrt(er)) * np.log(8 * h_mm / w_eff + w_eff / (4 * h_mm))
+        Z0 = (60 / np.sqrt(e_eff)) * np.log(8 * h_mm / w_eff + w_eff / (4 * h_mm))
     else:
-        Z0 = (120 * np.pi / np.sqrt(er) /
+        Z0 = (120 * np.pi / np.sqrt(e_eff) /
               (w_eff / h_mm + 1.393 + 0.667 * np.log(w_eff / h_mm + 1.444)))
     return Z0
 
