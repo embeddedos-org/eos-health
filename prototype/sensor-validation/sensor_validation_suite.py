@@ -628,7 +628,9 @@ def run_all_tests(sim=True, device_addr=None):
         }
     }
 
-    report_dir = Path("prototype/test-runner/reports")
+    # Relative to this file, not the cwd: run from prototype/sensor-validation
+    # the old path became prototype/sensor-validation/prototype/test-runner/reports.
+    report_dir = Path(__file__).resolve().parent.parent / "test-runner" / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"sensor_validation_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
     class NumpyEncoder(json.JSONEncoder):
