@@ -216,14 +216,14 @@ export function registerSimulationWS(server: Server) {
       }));
     }, 1000);
 
-    // ECG waveform tick: every 50ms (20 samples/sec burst of ~12 samples)
+    // ECG waveform tick: every 100ms, 25 samples per tick = 250 samples/sec,
+    // matching the sampleRate in the payload (12 per 50ms was 240/sec).
     const ecgInterval = setInterval(() => {
       if (ws.readyState !== WebSocket.OPEN) return;
       if (ecgBuffer.length === 0) return;
 
-      // Send a chunk of 12 samples per tick (simulates 250Hz @ 20 ticks/sec)
       const chunk: number[] = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 25; i++) {
         chunk.push(ecgBuffer[ecgIndex % ecgBuffer.length]);
         ecgIndex++;
       }
@@ -237,7 +237,7 @@ export function registerSimulationWS(server: Server) {
           timestamp: Date.now(),
         },
       }));
-    }, 50);
+    }, 100);
 
     // Status ping: every 5 seconds
     const statusInterval = setInterval(() => {
