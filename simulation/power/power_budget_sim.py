@@ -382,10 +382,10 @@ def run_power_simulation():
     ax_nfc.set_ylabel('Charging efficiency (%)', color=text_c, fontsize=7)
     ax_nfc.set_ylim(0, 90)
     # Charging time annotation
-    ring_cap = DEVICES['HEALTH-RING']['battery_mah']
     ring_charge_i = DEVICES['HEALTH-RING']['charging_ma']
     ring_eta = DEVICES['HEALTH-RING']['charging_efficiency']
-    charge_time = ring_cap / (ring_charge_i * ring_eta)
+    # Same CC-CV model as the summary table's "Charge Time" column.
+    charge_time = compute_charging_time('HEALTH-RING')
     ax_nfc.text(0.05, 0.15, f'Charge time: {charge_time:.1f}h\n({ring_charge_i}mA, {ring_eta*100:.0f}% eff.)',
                 transform=ax_nfc.transAxes, color=text_c, fontsize=7,
                 bbox=dict(boxstyle='round', facecolor='#161b22', alpha=0.8))
