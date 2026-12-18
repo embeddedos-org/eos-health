@@ -393,7 +393,7 @@ def main():
         ("AFib AUC",       auc,        0.97,  "≥0.97",  ""),
         ("AFib Sens",      sens,       0.95,  "≥0.95",  ""),
         ("AFib Spec",      spec,       0.97,  "≥0.97",  ""),
-        ("Glucose Zone A+B", pct_ab/100, 0.95, "≥95%",  "%"),
+        ("Glucose Zone A+B", pct_ab,     95.0, "≥95%",  "%"),
         ("SpO₂ ARMS",      arms_spo2,  2.0,   "≤2.0%",  "%"),
         ("HbA1c ARMS",     arms_hba1c, 0.5,   "≤0.5%",  "%"),
     ]
