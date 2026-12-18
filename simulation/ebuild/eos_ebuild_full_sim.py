@@ -25,7 +25,10 @@ import numpy as np
 from datetime import datetime, timezone
 from pathlib import Path
 
-RESULTS_DIR = Path("simulation/ebuild/results")
+# Next to this file, not relative to the current directory: run from
+# simulation/ebuild (as the usage above does) the old relative path became
+# simulation/ebuild/simulation/ebuild/results.
+RESULTS_DIR = Path(__file__).resolve().parent / "results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 DEVICES = ["health-key-ultra", "health-band-neuro", "health-ring", "health-lab"]
