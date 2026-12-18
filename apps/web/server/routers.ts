@@ -208,7 +208,8 @@ const semgRouter = router({
   updateGesture: protectedProcedure
     .input(z.object({
       id: z.number(),
-      label: z.string().optional(),
+      // Same limits as addGesture; the column is varchar(64) NOT NULL.
+      label: z.string().min(1).max(64).optional(),
       sampleCount: z.number().optional(),
       accuracy: z.number().optional(),
       isActive: z.boolean().optional(),
