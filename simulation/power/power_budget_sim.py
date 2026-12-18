@@ -352,7 +352,7 @@ def run_power_simulation():
     # Printed battery self-discharge: 2% per day
     self_discharge = np.exp(-0.02 * t_patch / 24)
     avg_i_lab = results['HEALTH-LAB']['avg_current_ma']
-    q_used = avg_i_lab * t_patch / 1000  # mAh used
+    q_used = avg_i_lab * t_patch  # mAh used (mA x hours)
     soc_lab = np.maximum(0, (device['battery_mah'] - q_used) / device['battery_mah'] * 100 * self_discharge)
     ax_lab.plot(t_patch/24, soc_lab, color=c[3], lw=2, label='Battery SOC')
     ax_lab.axhline(20, color=c[2], lw=1, linestyle='--', label='20% threshold')
