@@ -90,7 +90,7 @@ const healthDataRouter = router({
     }),
 
   getReadings: protectedProcedure
-    .input(z.object({ deviceId: z.number().optional(), limit: z.number().default(100) }))
+    .input(z.object({ deviceId: z.number().optional(), limit: z.number().int().min(1).default(100) }))
     .query(({ ctx, input }) => getHealthReadings(ctx.user.id, input.deviceId, input.limit)),
 
   // Mock live stream data for demo
@@ -128,7 +128,7 @@ const ecgRouter = router({
     }),
 
   getSessions: protectedProcedure
-    .input(z.object({ limit: z.number().default(50) }))
+    .input(z.object({ limit: z.number().int().min(1).default(50) }))
     .query(({ ctx, input }) => getEcgSessions(ctx.user.id, input.limit)),
 
   // Generate mock ECG waveform data
@@ -162,7 +162,7 @@ const breathTestRouter = router({
     }),
 
   getHistory: protectedProcedure
-    .input(z.object({ limit: z.number().default(50) }))
+    .input(z.object({ limit: z.number().int().min(1).default(50) }))
     .query(({ ctx, input }) => getBreathTests(ctx.user.id, input.limit)),
 });
 
@@ -184,7 +184,7 @@ const tensRouter = router({
     }),
 
   getHistory: protectedProcedure
-    .input(z.object({ limit: z.number().default(50) }))
+    .input(z.object({ limit: z.number().int().min(1).default(50) }))
     .query(({ ctx, input }) => getTensSessions(ctx.user.id, input.limit)),
 });
 
