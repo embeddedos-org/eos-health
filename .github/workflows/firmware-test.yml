@@ -154,7 +154,7 @@ jobs:
       - name: Run the suites
         run: |
           python3 -m pytest -q \
-            verification prototype clinical/analysis \
+            verification prototype clinical/analysis simulation \
             api/sdks/python/tests firmware/build-system
 
   # ── Web app unit tests ───────────────────────────────────────────────────
