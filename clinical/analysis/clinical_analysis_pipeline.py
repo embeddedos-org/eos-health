@@ -25,7 +25,9 @@ import json
 import argparse
 from datetime import datetime
 
-OUTPUT_DIR = Path("clinical/analysis/results")
+# Next to this file, so importing or running from any directory (not only the
+# repository root) writes to clinical/analysis/results.
+OUTPUT_DIR = Path(__file__).resolve().parent / "results"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Color palette ─────────────────────────────────────────────────────────────
