@@ -89,6 +89,10 @@ static void tens_pulse(uint8_t intensity_ma, uint16_t pulse_width_us, bool polar
 /* ── Run TENS session ───────────────────────────────────────── */
 void tens_run_session(const tens_command_t *cmd)
 {
+    /* The TENS thread passes every queued command here. A STOP that arrives
+     * with no session running must not start one. */
+    if (cmd->mode == TENS_MODE_STOP) return;
+
     LOG_INF("TENS session start: mode=%d, freq=%u Hz, intensity=%u mA, duration=%u s",
             cmd->mode, cmd->frequency_hz, cmd->intensity_ma, cmd->duration_s);
 
