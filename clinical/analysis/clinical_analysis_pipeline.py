@@ -422,6 +422,29 @@ def generate_demo_data(n: int = 200, seed: int = 42) -> dict:
     }
 
 
+# ── Load Clinical Data ────────────────────────────────────────────────────────
+DATA_PAIRS = [("hba1c_ref", "hba1c_dev"), ("sbp_ref", "sbp_dev"), ("spo2_ref", "spo2_dev"),
+              ("glucose_ref", "glucose_dev"), ("afib_true", "afib_score"),
+              ("lactate_ref", "lactate_dev")]
+
+
+def load_clinical_data(path: str) -> dict:
+    """Load a JSON object of equal-length number lists, keyed as in DATA_PAIRS."""
+    with open(path, encoding="utf-8") as f:
+        raw = json.load(f)
+    missing = [k for pair in DATA_PAIRS for k in pair if k not in raw]
+    if missing:
+        raise ValueError(f"missing keys: {', '.join(missing)}")
+    data = {k: np.asarray(raw[k], dtype=float) for pair in DATA_PAIRS for k in pair}
+    for ref, dev in DATA_PAIRS:
+        if data[ref].ndim != 1 or data[ref].shape != data[dev].shape or not len(data[ref]):
+            raise ValueError(f"{ref} and {dev} must be non-empty lists of the same length")
+        if not (np.isfinite(data[ref]).all() and np.isfinite(data[dev]).all()):
+            raise ValueError(f"{ref} and {dev} must contain only finite numbers")
+    data["afib_true"] = data["afib_true"].astype(int)
+    return data
+
+
 # ── Full Analysis Suite ───────────────────────────────────────────────────────
 def run_full_analysis(data: dict) -> dict:
     """Run all clinical analyses and return consolidated results."""
@@ -529,9 +552,19 @@ def main():
     parser.add_argument("--data", type=str, help="Path to clinical data JSON file")
     args = parser.parse_args()
 
-    if args.demo or args.all:
-        print("Generating synthetic demo data (n=200)...")
-        data = generate_demo_data(n=200)
+    if args.demo and args.data:
+        parser.error("--demo uses synthetic data and cannot be combined with --data")
+
+    if args.demo or args.all or args.data:
+        if args.data:
+            try:
+                data = load_clinical_data(args.data)
+            except (OSError, ValueError) as e:
+                parser.error(f"cannot use --data {args.data}: {e}")
+            print(f"Loaded clinical data from {args.data}")
+        else:
+            print("Generating synthetic demo data (n=200)...")
+            data = generate_demo_data(n=200)
         results = run_full_analysis(data)
 
         # Save results
