@@ -109,12 +109,14 @@ class RunCalibrationTest(unittest.TestCase):
 
     def test_glucose_slope_out_of_range_fails_unit(self):
         # Blank reads 2 nA, the 10 mM standard 42 nA: 4 nA/mM, below 5-20.
-        with mock.patch("random.gauss", side_effect=[0.0, -60.0]):
+        with mock.patch.object(fc.BLECalibrator, "read_glucose_current",
+                               mock.AsyncMock(side_effect=[2.0, 42.0])):
             outcome = self.run_cal("health-lab")
         self.assertFailed(outcome)
 
     def test_glucose_in_range_passes(self):
-        with mock.patch("random.gauss", side_effect=[0.0, 0.0]):
+        with mock.patch.object(fc.BLECalibrator, "read_glucose_current",
+                               mock.AsyncMock(side_effect=[2.0, 102.0])):
             outcome = self.run_cal("health-lab")
         self.assertEqual(outcome, (True, "calibrated", 1))
 
