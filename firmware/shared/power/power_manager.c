@@ -147,9 +147,21 @@ void power_update_battery(void)
 
     /* Read charging status from PMIC */
     uint8_t stat;
-    pmic_read(MAX77734_REG_STAT_CHG_B, &stat);
-    pwr.charging        = (stat & 0x08) != 0; /* CHG bit */
-    pwr.charge_complete = (stat & 0x20) != 0; /* CHGDONE bit */
+    int rc = pmic_read(MAX77734_REG_STAT_CHG_B, &stat);
+    if (rc) {
+        LOG_ERR("PMIC status read failed: %d", rc); /* keep the last status */
+    } else {
+        bool was_charging   = pwr.charging;
+        pwr.charging        = (stat & 0x08) != 0; /* CHG bit */
+        pwr.charge_complete = (stat & 0x20) != 0; /* CHGDONE bit */
+
+        /* COMPLETE also covers a charger removed early: the application
+         * resumes its sensors on it and there is no other "stopped" event. */
+        if (pwr.charging != was_charging && pwr.event_cb) {
+            pwr.event_cb(pwr.charging ? POWER_EVENT_CHARGING_START
+                                      : POWER_EVENT_CHARGING_COMPLETE);
+        }
+    }
 
     /* Critical battery warning */
     if (pwr.battery_pct <= 5 && !pwr.charging) {

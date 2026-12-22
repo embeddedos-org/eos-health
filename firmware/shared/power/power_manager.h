@@ -22,7 +22,7 @@ typedef enum {
     POWER_EVENT_BATTERY_LOW,       /* < 20% */
     POWER_EVENT_BATTERY_CRITICAL,  /* < 5% */
     POWER_EVENT_CHARGING_START,
-    POWER_EVENT_CHARGING_COMPLETE,
+    POWER_EVENT_CHARGING_COMPLETE, /* Charging ended: full or charger removed */
     POWER_EVENT_THERMAL_THROTTLE,
 } power_event_t;
 
