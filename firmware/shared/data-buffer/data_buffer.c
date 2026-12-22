@@ -216,6 +216,12 @@ int data_buffer_sync_start(data_buffer_sync_cb_t cb)
 void data_buffer_clear(void)
 {
     k_mutex_lock(&buf_mutex, K_FOREVER);
+    /* The next records reuse this area. Flash writes can only clear bits, so
+     * writing them over the old records would leave the AND of both. */
+    int rc = flash_area_erase(buf_state.fa, 0, DATA_BUF_SIZE);
+    if (rc) {
+        LOG_ERR("Data buffer erase failed: %d", rc);
+    }
     buf_state.write_offset = DATA_BUF_HEADER_SIZE;
     buf_state.read_offset  = DATA_BUF_HEADER_SIZE;
     buf_state.record_count = 0;
