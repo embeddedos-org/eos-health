@@ -119,9 +119,11 @@ eBuild test --target shared --suite accuracy
 
 ---
 
-## Health Algorithm Accuracy
+## Health Algorithm Accuracy Targets
 
-| Algorithm | Metric | Accuracy | Validation Dataset |
+These are design targets. None has been measured: the repository has no test against the MIT-BIH databases, no IRB study data and no reference-device comparison. The algorithm tests in `verification/` use synthetic inputs.
+
+| Algorithm | Metric | Target | Reference for a future validation |
 |---|---|---|---|
 | ECG QRS Detection | Sensitivity | 99.3% | MIT-BIH Arrhythmia DB |
 | ECG QRS Detection | Specificity | 99.6% | MIT-BIH Arrhythmia DB |
@@ -131,7 +133,7 @@ eBuild test --target shared --suite accuracy
 | Blood Pressure (PTT) | SBP | ±5 mmHg | AAMI SP10 |
 | Blood Pressure (PTT) | DBP | ±4 mmHg | AAMI SP10 |
 | Glucose (SCBN Kalman) | Accuracy | ±5% (after 2h warm-up) | ISO 15197:2013 |
-| Sleep Staging | vs PSG | 82% agreement | 50-subject IRB study |
+| Sleep Staging | vs PSG | 82% agreement | PSG study (not run) |
 
 ---
 

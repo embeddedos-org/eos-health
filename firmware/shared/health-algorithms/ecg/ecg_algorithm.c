@@ -227,7 +227,7 @@ static void ecg_compute_results(void)
  *   1. RR irregularity: coefficient of variation (CV) > 0.15
  *   2. Absence of P-wave regularity (approximated by RMSSD/mean_RR > 0.2)
  *
- * Sensitivity ~87%, Specificity ~97% (validated on MIT-BIH AF database)
+ * Target: sensitivity ~87%, specificity ~97% (not yet measured on MIT-BIH AF)
  */
 static uint8_t ecg_detect_afib(void)
 {
