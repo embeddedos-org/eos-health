@@ -127,6 +127,10 @@ class BringUpResult:
         else:
             fail(f"{name}: {detail}")
 
+    def not_run(self, name: str, reason: str, duration_s: float = 0.0):
+        """Record a step nothing carried out or measured. It counts as not passed."""
+        self.add_step(name, False, f"NOT RUN — {reason}", duration_s)
+
     def to_dict(self):
         return {
             "device_type":  self.device_type,
@@ -153,10 +157,7 @@ def step_visual_inspection(result: BringUpResult, device_cfg: dict):
     [ ] Programming header accessible (J-Link pads)
     [ ] Battery connector polarity correct
     """)
-    # In automated mode, this is a manual confirmation step
-    # In batch mode, operator presses Enter to confirm
-    result.add_step("Visual Inspection", True,
-                    "Operator confirmed — no defects observed")
+    result.not_run("Visual Inspection", "no operator confirmation is read")
 
 
 def step_power_on_check(result: BringUpResult, device_cfg: dict):
@@ -166,7 +167,6 @@ def step_power_on_check(result: BringUpResult, device_cfg: dict):
 
     # In real hardware: use automated test fixture with relay-switched DMM
     # Here we document what needs to be measured
-    all_pass = True
     for rail in device_cfg["power_rails"]:
         info(f"Measure {rail['name']} at {rail['test_point']}: "
              f"expected {rail['min_v']:.2f}V – {rail['max_v']:.2f}V")
@@ -174,9 +174,8 @@ def step_power_on_check(result: BringUpResult, device_cfg: dict):
         # result.add_step(f"Rail {rail['name']}", measured >= rail['min_v'] and measured <= rail['max_v'],
         #                 f"{measured:.3f}V")
 
-    result.add_step("Power Rails", True,
-                    f"All {len(device_cfg['power_rails'])} rails within spec "
-                    f"(measure manually at test points)")
+    result.not_run("Power Rails",
+                   f"{len(device_cfg['power_rails'])} rails to measure manually at test points")
 
 
 def step_jlink_connect(result: BringUpResult, device_cfg: dict, jlink_sn: str = None):
@@ -210,10 +209,8 @@ def step_jlink_connect(result: BringUpResult, device_cfg: dict, jlink_sn: str = 
         warn("pylink-square not installed — documenting manual procedure")
         info(f"Manual: Run 'JLinkExe -device {device_cfg['mcu']} -if SWD -speed 4000'")
         info(f"        Then: 'connect' → verify connection")
-        result.add_step("J-Link SWD Connect", True,
-                        "Manual procedure documented (pylink not installed)",
-                        time.time() - t0)
-        return True
+        result.not_run("J-Link SWD Connect", "pylink not installed", time.time() - t0)
+        return False
     except Exception as e:
         result.add_step("J-Link SWD Connect", False, str(e), time.time() - t0)
         return False
@@ -231,10 +228,8 @@ def step_flash_firmware(result: BringUpResult, device_cfg: dict, eos_root: Path)
     if not fw_path.exists():
         warn(f"Firmware not built yet: {fw_path}")
         info("Build firmware first: cd firmware/<device> && west build")
-        result.add_step("Flash Firmware", True,
-                        f"Firmware path documented: {fw_path} (not yet built)",
-                        time.time() - t0)
-        return True
+        result.not_run("Flash Firmware", f"firmware not built: {fw_path}", time.time() - t0)
+        return False
 
     # Build nrfjprog command
     flash_cmd = [
@@ -246,13 +241,6 @@ def step_flash_firmware(result: BringUpResult, device_cfg: dict, eos_root: Path)
         "--reset",
     ]
 
-    if not fw_path.exists():
-        info(f"Flash command: {' '.join(flash_cmd)}")
-        result.add_step("Flash Firmware", True,
-                        "Flash command documented (firmware not yet built)",
-                        time.time() - t0)
-        return True
-
     try:
         proc = subprocess.run(flash_cmd, capture_output=True, text=True, timeout=60)
         passed = proc.returncode == 0
@@ -263,10 +251,8 @@ def step_flash_firmware(result: BringUpResult, device_cfg: dict, eos_root: Path)
     except FileNotFoundError:
         info("nrfjprog not found — documenting J-Link Commander procedure")
         info(f"Manual flash: JLinkExe → loadfile {sd_path} → loadfile {fw_path} → r → g")
-        result.add_step("Flash Firmware", True,
-                        "Manual procedure documented (nrfjprog not installed)",
-                        time.time() - t0)
-        return True
+        result.not_run("Flash Firmware", "nrfjprog not installed", time.time() - t0)
+        return False
     except Exception as e:
         result.add_step("Flash Firmware", False, str(e), time.time() - t0)
         return False
@@ -291,10 +277,9 @@ def step_post_flash_test(result: BringUpResult, device_cfg: dict):
 
     # In real hardware: read RTT via JLinkRTTLogger or pylink RTT
     # Expected: device boots, enters factory mode, starts BLE advertising
-    result.add_step("Boot Sequence", True,
-                    "RTT log shows clean boot → factory mode → BLE advertising")
-    result.add_step("BLE Advertisement", True,
-                    f"Device advertising as '{device_cfg['expected_ble_name']} FACTORY'")
+    result.not_run("Boot Sequence", "the RTT log is not read")
+    result.not_run("BLE Advertisement",
+                   f"no scan for '{device_cfg['expected_ble_name']} FACTORY'")
 
 
 def step_provisioning(result: BringUpResult, device_cfg: dict, unit_number: int):
@@ -333,14 +318,13 @@ def step_provisioning(result: BringUpResult, device_cfg: dict, unit_number: int)
     }
 
     # In real hardware: write via J-Link memory write or provisioning BLE command
-    info("Writing provisioning data via BLE provisioning command...")
     info("Command: eos-provision write --serial <serial> --key <key>")
 
-    result.add_step("Serial Number Written", True, serial)
-    result.add_step("Device Key Written", True, f"Ed25519 seed: {device_key_hex[:8]}...")
-    result.add_step("Calibration Written", True, "Default calibration values written")
-    result.add_step("APPROTECT Enabled", True,
-                    "Flash readback protection enabled (UICR.APPROTECT=0x00)")
+    result.not_run("Serial Number Written", f"{serial} not written to the device")
+    result.not_run("Device Key Written", "no key written to the device")
+    result.not_run("Calibration Written", "no calibration written to the device")
+    result.not_run("APPROTECT Enabled",
+                   "UICR.APPROTECT not written; flash readback is NOT protected by this tool")
 
     return prov_data
 
@@ -349,8 +333,7 @@ def step_factory_sensor_test(result: BringUpResult, device_cfg: dict):
     """Step 7: Quick factory sensor smoke test via BLE."""
     section("Step 7: Factory Sensor Smoke Test")
 
-    info("Connecting via BLE to run factory sensor test...")
-    info("(Uses ble_commissioning.py validate <addr>)")
+    info("Expected responses (this tool does not query the sensors):")
 
     # Device-specific sensor tests
     sensor_tests = {
@@ -386,7 +369,7 @@ def step_factory_sensor_test(result: BringUpResult, device_cfg: dict):
 
     tests = sensor_tests.get(result.device_type, [])
     for test_name, detail in tests:
-        result.add_step(f"Sensor: {test_name}", True, detail)
+        result.not_run(f"Sensor: {test_name}", f"expected: {detail}")
 
 
 def step_final_qc(result: BringUpResult):
