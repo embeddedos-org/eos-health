@@ -196,6 +196,9 @@ class BPEstimator:
         sbp = self._A_SYS - self._B_SYS * ptt_ms
         dbp = self._A_DIA - self._B_DIA * ptt_ms
 
+        # Range-check the raw values: clamping would hide an impossible pressure.
+        in_range = 60.0 <= sbp <= 200.0 and 40.0 <= dbp <= 130.0
+
         # Clamp to physiological range
         sbp = max(60.0, min(200.0, sbp))
         dbp = max(40.0, min(130.0, dbp))
@@ -208,7 +211,7 @@ class BPEstimator:
             diastolic_mmhg=round(dbp, 1),
             map_mmhg=round(map_mmhg, 1),
             ptt_ms=ptt_ms,
-            is_valid=True,
+            is_valid=in_range,
         )
 
 
