@@ -5,7 +5,6 @@ async function init() {
   const status = await chrome.runtime.sendMessage({ action: "getStatus" });
   updateStatus(status);
   startTOTPTimer();
-  updateVitals();
 }
 
 function updateStatus(status) {
@@ -68,16 +67,6 @@ async function refreshTOTP() {
   if (res && res.code) {
     document.getElementById("totpCode").textContent = res.code.match(/.{1,3}/g).join(" ");
   }
-}
-
-function updateVitals() {
-  document.getElementById("heartRate").textContent = Math.floor(62 + Math.random() * 20);
-  document.getElementById("spo2").textContent = (97 + Math.random() * 2).toFixed(1);
-  document.getElementById("steps").textContent = Math.floor(3000 + Math.random() * 5000).toLocaleString();
-  setInterval(() => {
-    document.getElementById("heartRate").textContent = Math.floor(62 + Math.random() * 20);
-    document.getElementById("spo2").textContent = (97 + Math.random() * 2).toFixed(1);
-  }, 5000);
 }
 
 async function syncDevice() {
