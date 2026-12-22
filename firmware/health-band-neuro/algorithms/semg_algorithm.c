@@ -38,13 +38,15 @@
 #define SEMG_FFT_SIZE   512
 
 /* ── Bandpass filter coefficients (4th order Butterworth, 20–450 Hz @ 2kHz) */
-/* Generated with scipy.signal.butter(4, [20/1000, 450/1000], btype='band') */
-static const float bp_b[5] = { 0.1749f, 0.0f, -0.3498f, 0.0f, 0.1749f };
-static const float bp_a[5] = { 1.0f, -1.8227f, 1.4365f, -0.5965f, 0.1070f };
+/* Generated with scipy.signal.butter(2, [20, 450], btype='band', fs=2000):
+ * a band-pass of design order N has 2N poles. */
+static const float bp_b[5] = { 0.23130798f, 0.0f, -0.46261596f, 0.0f, 0.23130798f };
+static const float bp_a[5] = { 1.0f, -2.14009460f, 1.55288934f, -0.59223286f, 0.18337778f };
 
-/* ── Notch filter coefficients (50 Hz @ 2kHz) */
-static const float notch_b[3] = { 0.9911f, -1.9021f, 0.9911f };
-static const float notch_a[3] = { 1.0f, -1.9021f, 0.9822f };
+/* ── Notch filter coefficients (50 Hz @ 2kHz, Q = 30) */
+/* Generated with scipy.signal.iirnotch(50, 30, fs=2000) */
+static const float notch_b[3] = { 0.99738884f, -1.97021865f, 0.99738884f };
+static const float notch_a[3] = { 1.0f, -1.97021865f, 0.99477767f };
 
 typedef struct {
     /* Per-channel filter states */
