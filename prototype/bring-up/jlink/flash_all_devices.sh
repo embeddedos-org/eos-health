@@ -257,6 +257,11 @@ main() {
     local hex_file="${2:-}"
     local serial="${3:-}"
 
+    # One image and one serial cannot be right for four different products.
+    if [[ "$target" == "all" && -n "$hex_file$serial" ]]; then
+        error "'all' takes no firmware file or serial number; flash each device by name"
+    fi
+
     echo ""
     echo -e "${BOLD}EoS Health — J-Link Flash Tool${NC}"
     echo -e "$(date '+%Y-%m-%d %H:%M:%S')"
