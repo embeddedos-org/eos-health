@@ -192,10 +192,13 @@ export function registerSimulationWS(server: Server) {
       state = evolveState(state);
       tickCount++;
 
-      // Regenerate ECG buffer every cycle
-      if (ecgBuffer.length === 0 || ecgIndex >= ecgBuffer.length) {
-        ecgBuffer = generateCardiacCycle(state.heartRate, state.anomaly);
-        ecgIndex = 0;
+      // Drop the samples already sent and queue whole cycles behind the rest,
+      // so a beat is never cut short. One tick sends up to 250 samples; 375
+      // leaves half a second of slack for a late timer.
+      ecgBuffer = ecgBuffer.slice(ecgIndex);
+      ecgIndex = 0;
+      while (ecgBuffer.length < 375) {
+        ecgBuffer.push(...generateCardiacCycle(state.heartRate, state.anomaly));
       }
 
       ws.send(JSON.stringify({
