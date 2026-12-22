@@ -206,7 +206,11 @@ static void ecg_compute_results(void)
         float diff = ecg.rr_buf[i] - rr_mean;
         rr_sq_sum += diff * diff;
         if (i > 0) {
-            float rr_diff = fabsf((float)ecg.rr_buf[i] - (float)ecg.rr_buf[i-1]);
+            /* Successive beats: walk the ring from its oldest entry. Its
+             * storage order puts the newest next to the oldest once full. */
+            uint8_t cur  = (uint8_t)(ecg.rr_idx - n + i) % RR_BUFFER_SIZE;
+            uint8_t prev = (uint8_t)(ecg.rr_idx - n + i - 1) % RR_BUFFER_SIZE;
+            float rr_diff = fabsf((float)ecg.rr_buf[cur] - (float)ecg.rr_buf[prev]);
             rr_diff_sq_sum += rr_diff * rr_diff;
             if (rr_diff > 50.0f) nn50++;
         }
