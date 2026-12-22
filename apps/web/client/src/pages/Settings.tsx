@@ -11,7 +11,11 @@ function FirmwareCard({ device }: { device: any }) {
   const [fwState, setFwState] = useState<FWState>("idle");
   const [progress, setProgress] = useState(0);
   const { data: latest } = trpc.devices.getLatestFirmware.useQuery({ deviceType: device.deviceType });
-  const updateDevice = trpc.devices.update.useMutation({ onSuccess: () => toast.success("Firmware updated successfully") });
+  const utils = trpc.useUtils();
+  const updateDevice = trpc.devices.update.useMutation({
+    onSuccess: () => { toast.success("Firmware updated successfully"); utils.devices.list.invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
   const isUpToDate = latest && device.firmwareVersion === (latest as any).version;
   const isNeuro = device.deviceType === "HEALTH-BAND Neuro";
   const accentColor = isNeuro ? "#A78BFA" : "#00E5CC";
@@ -21,8 +25,13 @@ function FirmwareCard({ device }: { device: any }) {
     setFwState("downloading");
     for (let i = 0; i <= 100; i += 3) { await new Promise(r => setTimeout(r, 70)); setProgress(i); }
     setFwState("installing"); await new Promise(r => setTimeout(r, 2000));
+    try {
+      if (latest) await updateDevice.mutateAsync({ id: device.id, firmwareVersion: (latest as any).version });
+    } catch {
+      setFwState("idle"); setProgress(0); // onError has shown the reason
+      return;
+    }
     setFwState("done");
-    if (latest) updateDevice.mutate({ id: device.id, firmwareVersion: (latest as any).version });
     setTimeout(() => { setFwState("idle"); setProgress(0); }, 3000);
   };
 
