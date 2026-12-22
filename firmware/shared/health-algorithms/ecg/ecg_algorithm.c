@@ -111,6 +111,7 @@ void ecg_process_sample(int16_t raw_uv)
     /* ── Step 2: Low-pass filter (removes HF noise) ─────────── */
     ecg.lp_buf[ecg.lp_idx % ECG_LP_TAPS] = hp;
     ecg.lp_idx++;
+    if (ecg.lp_idx == ECG_LP_TAPS) ecg.lp_idx = 0; /* 256 is not a multiple of 13 */
     float lp = 0.0f;
     for (int i = 0; i < ECG_LP_TAPS; i++) {
         lp += lp_coeffs[i] * ecg.lp_buf[(ecg.lp_idx - i - 1 + ECG_LP_TAPS) % ECG_LP_TAPS];
