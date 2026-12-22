@@ -27,10 +27,10 @@ Each device maintains a Design History File containing:
 
 | DHF Section | Document | Status |
 |---|---|---|
-| Design and Development Plan | `devices/{device}/hardware/Hardware_Architecture.md` | ✅ |
+| Design and Development Plan | `devices/{device}/hardware/Hardware_Architecture.md` | 📋 Not written for any device |
 | Design Input | `devices/{device}/README.md` (specs section) | ✅ |
-| Design Output | `devices/{device}/hardware/pcb/*.kicad_sch` + BOM | ✅ |
-| Design Review Records | `verification/VERIFICATION_REPORT.md` | ✅ |
+| Design Output | `devices/{device}/hardware/pcb/*.kicad_sch` + BOM | 📋 HEALTH-RING and HEALTH-LAB schematics only |
+| Design Review Records | None yet; [`VERIFICATION_REPORT.md`](../../VERIFICATION_REPORT.md) is an automated check report, not a review record | 📋 Not started |
 | Design Verification | `verification/` + `simulation/` + `prototype/` | ✅ |
 | Design Validation | `clinical/` (IRB protocol + analysis pipeline) | 📋 In progress |
 | Design Transfer | `prototype/hardware-l3/PRODUCTION_FLASHING_WALKTHROUGH.md` | ✅ |

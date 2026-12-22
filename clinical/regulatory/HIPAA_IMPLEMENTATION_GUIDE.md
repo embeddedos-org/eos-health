@@ -189,7 +189,8 @@ For research and analytics, PHI must be de-identified using one of:
 **18 identifiers to remove:**
 Names, geographic data (below state), dates (except year), phone numbers, fax numbers, email addresses, SSN, medical record numbers, health plan numbers, account numbers, certificate/license numbers, VINs, device identifiers, URLs, IP addresses, biometric identifiers, full-face photos, any unique identifier.
 
-**EoS Health de-identification pipeline:**
+**EoS Health de-identification pipeline (design sketch):** `clinical/analysis/deidentify.py` has not been written, and `hash_serial` is not defined anywhere. The listed fields do not cover all 18 identifiers, so do not use this sketch on real records.
+
 ```python
 # clinical/analysis/deidentify.py
 IDENTIFIERS_TO_REMOVE = [

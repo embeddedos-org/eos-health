@@ -79,7 +79,7 @@ This procedure defines the process for qualifying, monitoring, and managing supp
 
 ### 2.2 Approved Supplier List (ASL)
 
-All suppliers must be on the Approved Supplier List before purchasing. The ASL is maintained in `regulatory/supplier-control/APPROVED_SUPPLIER_LIST.md`.
+All suppliers must be on the Approved Supplier List before purchasing. The ASL will be maintained in `regulatory/supplier-control/APPROVED_SUPPLIER_LIST.md`, which has not been created yet.
 
 **Critical Suppliers (components that directly affect device safety or performance):**
 
