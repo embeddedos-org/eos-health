@@ -124,7 +124,7 @@ flash_application() {
     local hex_file="$2"
     local mcu="${DEVICE_MCU[$device]}"
 
-    if [[ ! -f "$hex_file" ]]; then
+    if [[ -z "$hex_file" ]]; then
         # Look for latest build
         hex_file=$(find "$BUILD_DIR" -name "${device}*.hex" | sort -V | tail -1)
         if [[ -z "$hex_file" ]]; then
@@ -270,6 +270,12 @@ main() {
             echo "  $d (${DEVICE_MCU[$d]})"
         done
         exit 1
+    fi
+
+    # Checked before anything is erased. Falling back to the latest build here
+    # would flash firmware the operator did not ask for.
+    if [[ -n "$hex_file" && ! -f "$hex_file" ]]; then
+        error "Firmware file not found: $hex_file"
     fi
 
     check_deps
