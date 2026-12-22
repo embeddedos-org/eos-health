@@ -45,6 +45,8 @@ function FirmwareCard({ device }: { device: any }) {
             <CheckCircle size={10} style={{ color: "#00E5CC" }} />
             <span style={{ fontSize: "0.65rem", fontWeight: 700, color: "#00E5CC" }}>Up to date</span>
           </div>
+        ) : !latest ? (
+          <span style={{ fontSize: "0.65rem", fontWeight: 700, color: "rgba(255,255,255,0.35)" }}>No release info</span>
         ) : (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full"
             style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)" }}>
@@ -98,7 +100,7 @@ function FirmwareCard({ device }: { device: any }) {
         </div>
       )}
 
-      {fwState === "idle" && !isUpToDate && (
+      {fwState === "idle" && latest && !isUpToDate && (
         <button onClick={runUpdate} className="btn-primary w-full flex items-center justify-center gap-2">
           <Download size={14} /> Install Update
         </button>
