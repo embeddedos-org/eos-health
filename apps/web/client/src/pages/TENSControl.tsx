@@ -138,6 +138,7 @@ export default function TENSControl() {
 
   const fmt = (s: number) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
   const progress = duration > 0 ? elapsed / duration : 0;
+  const paused = !running && elapsed > 0;
 
   return (
 
@@ -175,9 +176,16 @@ export default function TENSControl() {
                   style={{ border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.4)" }}>
                   <RotateCcw size={14} />
                 </button>
-                <button onClick={() => { setElapsed(0); setRunning(true); }}
+                {paused && (
+                  <button onClick={handleStop}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+                    style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#EF4444" }}>
+                    Stop & Save
+                  </button>
+                )}
+                <button onClick={() => setRunning(true)}
                   className="btn-primary flex items-center gap-2">
-                  <Play size={14} /> Start Session
+                  <Play size={14} /> {paused ? "Resume" : "Start Session"}
                 </button>
               </>
             )}
@@ -185,7 +193,7 @@ export default function TENSControl() {
         </div>
 
         {/* Session progress bar */}
-        {running && (
+        {(running || paused) && (
           <div className="metric-card animate-fade-in">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
@@ -193,7 +201,7 @@ export default function TENSControl() {
                   <div className="w-2.5 h-2.5 rounded-full" style={{ background: "#00E5CC", boxShadow: "0 0 8px #00E5CC" }} />
                   <div className="pulse-ring" />
                 </div>
-                <span className="text-sm font-semibold text-white">Session Active</span>
+                <span className="text-sm font-semibold text-white">{paused ? "Session Paused" : "Session Active"}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-display font-bold text-2xl text-white">{fmt(elapsed)}</span>
