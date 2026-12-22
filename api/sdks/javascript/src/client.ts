@@ -47,7 +47,10 @@ export class EosHealthClient {
     this.accessToken = options.accessToken;
     this.baseUrl = options.sandbox ? SANDBOX_URL : BASE_URL;
     this.timeout = options.timeout ?? 30000;
-    this._fetch = options.fetch ?? globalThis.fetch;
+    // Browsers throw "Illegal invocation" when fetch is called as a method of
+    // another object, which this._fetch(...) would do.
+    const doFetch = options.fetch ?? globalThis.fetch;
+    this._fetch = (input, init) => doFetch(input, init);
 
     this.heartRate    = new HeartRateResource(this);
     this.hrv          = new HRVResource(this);
