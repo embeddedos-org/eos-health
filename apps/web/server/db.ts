@@ -196,9 +196,10 @@ export async function deleteVaultFile(id: number, userId: number) {
 /* ─── Firmware ──────────────────────────────────────────────────────────── */
 export async function getLatestFirmware(deviceType: "HEALTH-KEY ULTRA" | "HEALTH-BAND Neuro") {
   const db = await getDb();
-  if (!db) return undefined;
+  // null, not undefined: this is query data, and React Query rejects undefined.
+  if (!db) return null;
   const result = await db.select().from(firmwareVersions)
     .where(and(eq(firmwareVersions.deviceType, deviceType), eq(firmwareVersions.isLatest, true)))
     .limit(1);
-  return result[0];
+  return result[0] ?? null;
 }
