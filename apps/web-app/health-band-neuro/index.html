@@ -201,7 +201,8 @@ document.getElementById('btnExport').addEventListener('click', () => {
   a.download = 'healthband_export.csv'; a.click();
 });
 document.getElementById('btnEmergency').addEventListener('click', () => {
-  alert('EMERGENCY SOS — Contacting emergency services and sharing GPS location...');
+  // Nothing here can place a call or send a location, so do not say it did.
+  alert('This demo cannot contact emergency services. Call your local emergency number now.');
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 setInterval(drawECG, 40);
