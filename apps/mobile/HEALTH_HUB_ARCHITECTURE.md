@@ -117,43 +117,33 @@ Profile
 
 ### Service UUIDs
 
+These match `firmware/shared/ble-stack/ble_manager.c`, which defines one custom service with seven characteristics.
+
 ```typescript
+// 16-bit services the firmware advertises. The custom service is not in the
+// advertising data, so a scan filtered on it finds nothing.
+export const ADVERTISED_SERVICES = {
+  HEART_RATE:     '0000180d-0000-1000-8000-00805f9b34fb',
+  BATTERY:        '0000180f-0000-1000-8000-00805f9b34fb',
+  DEVICE_INFO:    '0000180a-0000-1000-8000-00805f9b34fb',
+} as const;
+
 export const EOS_SERVICES = {
-  HEALTH_DATA:    '12345678-0001-0000-0000-EOS000000000',
-  FACTORY_TEST:   '12345678-0002-0000-0000-EOS000000000',
-  SENSOR_DATA:    '12345678-0003-0000-0000-EOS000000000',
-  PROVISIONING:   '12345678-0004-0000-0000-EOS000000000',
-  DEVICE_INFO:    '12345678-0005-0000-0000-EOS000000000',
-  OTA:            '12345678-0006-0000-0000-EOS000000000',
-  NEURAL:         '12345678-0010-0000-0000-EOS000000000', // HEALTH-BAND Neuro only
-  BIOSENSOR:      '12345678-0011-0000-0000-EOS000000000', // HEALTH-LAB only
+  EOS_HEALTH:     'ea500001-1234-5678-9abc-def012345678',
 } as const;
 
 export const EOS_CHARACTERISTICS = {
-  // Health Data Service
-  ECG_STREAM:       '12345678-0001-0001-0000-EOS000000000', // Notify, 512Hz, 16-bit
-  PPG_STREAM:       '12345678-0001-0002-0000-EOS000000000', // Notify, 100Hz, 32-bit
-  HEALTH_RESULT:    '12345678-0001-0003-0000-EOS000000000', // Notify, 30s, struct
-  ALERT:            '12345678-0001-0004-0000-EOS000000000', // Notify, on-event
-  BATTERY:          '12345678-0001-0005-0000-EOS000000000', // Read/Notify, uint8 %
-  
-  // OTA Service
-  OTA_CONTROL:      '12345678-0006-0001-0000-EOS000000000', // Write
-  OTA_DATA:         '12345678-0006-0002-0000-EOS000000000', // Write Without Response
-  OTA_STATUS:       '12345678-0006-0003-0000-EOS000000000', // Notify
-  
-  // Neural Service (HEALTH-BAND Neuro)
-  SEMG_STREAM:      '12345678-0010-0001-0000-EOS000000000', // Notify, 2000Hz, 8ch
-  EDA_RESULT:       '12345678-0010-0002-0000-EOS000000000', // Notify, 8Hz
-  TENS_COMMAND:     '12345678-0010-0003-0000-EOS000000000', // Write
-  TENS_STATUS:      '12345678-0010-0004-0000-EOS000000000', // Notify
-  
-  // Biosensor Service (HEALTH-LAB)
-  GLUCOSE_RESULT:   '12345678-0011-0001-0000-EOS000000000', // Notify, 5min
-  ANALYTE_RESULT:   '12345678-0011-0002-0000-EOS000000000', // Notify, 5min, all analytes
-  PATCH_STATUS:     '12345678-0011-0003-0000-EOS000000000', // Notify, patch lifetime
+  ECG_STREAM:       'ea500002-1234-5678-9abc-def012345678', // Notify, 512Hz, 16-bit
+  PPG_STREAM:       'ea500003-1234-5678-9abc-def012345678', // Notify, 100Hz, 32-bit
+  HEALTH_RESULT:    'ea500004-1234-5678-9abc-def012345678', // Notify, eos_algo_result_t
+  OTA:              'ea500005-1234-5678-9abc-def012345678', // OTA status, progress, retransmit
+  PROVISIONING:     'ea500006-1234-5678-9abc-def012345678', // Write (factory)
+  SYNC:             'ea500007-1234-5678-9abc-def012345678', // Buffered data sync
+  CRASH_LOG:        'ea500008-1234-5678-9abc-def012345678', // Crash log
 } as const;
 ```
+
+The firmware defines no UUID yet for the alert, sEMG, EDA, TENS, glucose, analyte or patch-status characteristics. The code below names them `UNASSIGNED.*`; they need a firmware definition before the app can use them.
 
 ### BLE Manager (React Native)
 
@@ -181,7 +171,7 @@ export class EosBleManager {
       }, 30000);
 
       this.manager.startDeviceScan(
-        [EOS_SERVICES.HEALTH_DATA],
+        [ADVERTISED_SERVICES.HEART_RATE],
         { allowDuplicates: false, scanMode: 2 }, // High power scan
         (error, device) => {
           if (error) { clearTimeout(timeout); reject(error); return; }
@@ -219,7 +209,7 @@ export class EosBleManager {
     if (!device) throw new Error('Device not connected');
 
     device.monitorCharacteristicForService(
-      EOS_SERVICES.HEALTH_DATA,
+      EOS_SERVICES.EOS_HEALTH,
       EOS_CHARACTERISTICS.ECG_STREAM,
       (error, characteristic) => {
         if (error || !characteristic?.value) return;
@@ -236,8 +226,8 @@ export class EosBleManager {
     if (!device) throw new Error('Device not connected');
 
     device.monitorCharacteristicForService(
-      EOS_SERVICES.NEURAL,
-      EOS_CHARACTERISTICS.SEMG_STREAM,
+      UNASSIGNED.NEURAL_SERVICE,
+      UNASSIGNED.SEMG_STREAM,
       (error, characteristic) => {
         if (error || !characteristic?.value) return;
         const bytes = Buffer.from(characteristic.value, 'base64');
@@ -265,8 +255,8 @@ export class EosBleManager {
     payload.writeUInt16LE(crc16(payload.slice(0, 5)), 6);
 
     await device.writeCharacteristicWithResponseForService(
-      EOS_SERVICES.NEURAL,
-      EOS_CHARACTERISTICS.TENS_COMMAND,
+      UNASSIGNED.NEURAL_SERVICE,
+      UNASSIGNED.TENS_COMMAND,
       payload.toString('base64')
     );
   }
@@ -286,7 +276,7 @@ export class EosBleManager {
     startCmd.writeUInt32LE(firmwareBuffer.byteLength, 1);
     startCmd.writeUInt32LE(crc32(firmwareBuffer), 5);
     await device.writeCharacteristicWithResponseForService(
-      EOS_SERVICES.OTA, EOS_CHARACTERISTICS.OTA_CONTROL,
+      EOS_SERVICES.EOS_HEALTH, EOS_CHARACTERISTICS.OTA,
       startCmd.toString('base64')
     );
 
@@ -295,7 +285,7 @@ export class EosBleManager {
       const offset = i * CHUNK_SIZE;
       const chunk = firmwareBuffer.slice(offset, offset + CHUNK_SIZE);
       await device.writeCharacteristicWithoutResponseForService(
-        EOS_SERVICES.OTA, EOS_CHARACTERISTICS.OTA_DATA,
+        EOS_SERVICES.EOS_HEALTH, EOS_CHARACTERISTICS.OTA,
         Buffer.from(chunk).toString('base64')
       );
       onProgress(Math.round((i + 1) / totalChunks * 100));
@@ -306,7 +296,7 @@ export class EosBleManager {
     // Send OTA finish command
     const finishCmd = Buffer.from([0x03]); // OTA_CMD_FINISH
     await device.writeCharacteristicWithResponseForService(
-      EOS_SERVICES.OTA, EOS_CHARACTERISTICS.OTA_CONTROL,
+      EOS_SERVICES.EOS_HEALTH, EOS_CHARACTERISTICS.OTA,
       finishCmd.toString('base64')
     );
   }

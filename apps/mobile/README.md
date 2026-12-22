@@ -51,19 +51,9 @@ The **Single Health Hub** is a cross-platform React Native (Expo) application th
 
 ## BLE GATT Profile
 
-All four devices share the same base service UUID namespace:
+The shared firmware (`firmware/shared/ble-stack/ble_manager.c`) defines one custom service, `ea500001-1234-5678-9abc-def012345678`, and advertises the standard Heart Rate, Battery and Device Information services. The characteristic UUIDs are listed in [HEALTH_HUB_ARCHITECTURE.md](HEALTH_HUB_ARCHITECTURE.md#service-uuids).
 
-```
-EoS Health Base UUID: 0000XXXX-EOS1-2026-BLE5-HEALTHBAND00
-```
-
-| Service | UUID | Characteristics |
-|---|---|---|
-| Health Monitoring | `0000AA01-...` | HR, SpO₂, ECG, temp, UV |
-| Breath Analysis | `0000AA02-...` | BAC, VOC, humidity |
-| Neuromuscular | `0000AA03-...` | sEMG raw, gesture class, TENS control |
-| IMU | `0000AA04-...` | Accel, gyro, step count |
-| Device Info | `0000180A-...` | Firmware version, battery, device name |
+No UUIDs are defined yet for breath analysis, sEMG/TENS or IMU data.
 
 ---
 
