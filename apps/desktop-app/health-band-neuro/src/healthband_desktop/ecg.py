@@ -37,6 +37,10 @@ class ECGProcessor:
             if s[i] > threshold and s[i] >= s[i-1] and s[i] >= s[i+1]:
                 if not peaks or (i - peaks[-1]) >= refractory:
                     peaks.append(i)
+                elif s[i] > s[peaks[-1]]:
+                    # Taller within the refractory period: the earlier maximum
+                    # was a notch or wave before the R peak, not the R peak.
+                    peaks[-1] = i
         self._r_peaks = peaks
         self._r_peaks_threshold = threshold
         return peaks
