@@ -124,10 +124,16 @@ function evolveState(state: DeviceState): DeviceState {
   const next = { ...state };
 
   // Heart rate: gentle random walk, 55–105 bpm
-  next.heartRate = Math.max(55, Math.min(105,
-    state.heartRate + (Math.random() - 0.5) * 3
-  ));
-  next.heartRate = parseFloat(next.heartRate.toFixed(0));
+  // A rate anomaly that is still running keeps the rate it started with: this
+  // clamp would pull it back to normal on its second tick.
+  const rateAnomalyRunning =
+    state.anomalyCountdown > 1 && (state.anomaly === "bradycardia" || state.anomaly === "tachycardia");
+  if (!rateAnomalyRunning) {
+    next.heartRate = Math.max(55, Math.min(105,
+      state.heartRate + (Math.random() - 0.5) * 3
+    ));
+    next.heartRate = parseFloat(next.heartRate.toFixed(0));
+  }
 
   // SpO2: 95–100%
   next.spo2 = Math.max(95, Math.min(100,
