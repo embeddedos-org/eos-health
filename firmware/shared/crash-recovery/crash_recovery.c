@@ -151,6 +151,21 @@ void crash_thread_kick(struct k_thread *thread)
 }
 
 /* ── Fault handler override ─────────────────────────────────── */
+/* Zephyr's k_fatal_error_reason and crash_type_t number different things, so
+ * the reason cannot be stored by casting it. */
+static crash_type_t crash_type_from_reason(unsigned int reason)
+{
+    switch (reason) {
+    case K_ERR_CPU_EXCEPTION:
+    case K_ERR_SPURIOUS_IRQ:
+        return CRASH_TYPE_HARDFAULT;
+    case K_ERR_STACK_CHK_FAIL:
+        return CRASH_TYPE_STACK_OVF;
+    default: /* K_ERR_KERNEL_OOPS, K_ERR_KERNEL_PANIC: k_oops(), k_panic(), asserts */
+        return CRASH_TYPE_ASSERT;
+    }
+}
+
 void k_sys_fatal_error_handler(unsigned int reason, const z_arch_esf_t *esf)
 {
     uint32_t pc = 0, lr = 0, sp = 0;
@@ -166,7 +181,7 @@ void k_sys_fatal_error_handler(unsigned int reason, const z_arch_esf_t *esf)
     LOG_ERR("FATAL FAULT: reason=%u PC=0x%08X LR=0x%08X SP=0x%08X",
             reason, pc, lr, sp);
 
-    crash_record((crash_type_t)reason, pc, lr, sp, 0);
+    crash_record(crash_type_from_reason(reason), pc, lr, sp, reason);
 
     /* Allow log to flush */
     k_sleep(K_MSEC(100));
