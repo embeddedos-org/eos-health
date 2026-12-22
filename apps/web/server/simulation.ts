@@ -141,7 +141,6 @@ function evolveState(state: DeviceState): DeviceState {
   } else {
     next.bac = Math.max(0, state.bac - 0.0002);
   }
-  next.bac = parseFloat(next.bac.toFixed(3));
 
   // Steps: increment ~1–3 per tick (simulating walking)
   next.steps = state.steps + Math.floor(Math.random() * 3);
@@ -203,7 +202,8 @@ export function registerSimulationWS(server: Server) {
         payload: {
           heartRate: Math.round(state.heartRate),
           spo2: state.spo2,
-          bac: state.bac,
+          // Rounded here, not in the state: the 0.0002 decay is below 3 decimals.
+          bac: parseFloat(state.bac.toFixed(3)),
           steps: state.steps,
           battery: state.battery,
           stressLevel: state.stressLevel,
