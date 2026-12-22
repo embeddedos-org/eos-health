@@ -80,6 +80,10 @@ void semg_algorithm_init(void)
     memset(&semg, 0, sizeof(semg));
 }
 
+static void semg_compute_fatigue(void);
+static void semg_compute_tremor(void);
+static void semg_compute_nerve_conduction(const float *filtered);
+
 /* ── Apply 4th-order IIR bandpass ───────────────────────────── */
 static float apply_bandpass(float x, float *xbuf, float *ybuf)
 {
