@@ -22,6 +22,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/ring_buffer.h>
+#include <zephyr/sys/crc.h>
 #include <zephyr/logging/log.h>
 #include "data_buffer.h"
 

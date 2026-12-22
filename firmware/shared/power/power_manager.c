@@ -26,6 +26,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/logging/log.h>
 #include "power_manager.h"
+#include "../ble-stack/ble_manager.h"
 
 LOG_MODULE_REGISTER(power_manager, LOG_LEVEL_INF);
 
