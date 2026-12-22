@@ -34,6 +34,15 @@ def section(msg):print(f"\n{BOLD}{'─'*60}\n  {msg}\n{'─'*60}{NC}")
 LOG_DIR = Path("prototype/hardware-l3/environmental/logs")
 
 
+# ── Operator Confirmation ─────────────────────────────────────────────────────
+def operator_confirms(question: str) -> bool:
+    """Ask the operator about a physical step. No answer counts as not done."""
+    try:
+        return input(f"  {question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
 # ── BLE Health Check ──────────────────────────────────────────────────────────
 async def ble_health_check(address: str, label: str) -> dict:
     """Quick BLE health check — connect, read battery and firmware, disconnect."""
@@ -124,23 +133,27 @@ async def run_ip68_test(device_type: str, address: str, unit_serial: str):
   9. Run post-test BLE health check
     """)
 
-    # Simulate operator confirmation
-    info(f"Waiting for operator to complete {spec['duration_min']}-minute immersion...")
-    info("(In production: operator presses Enter after completing immersion)")
+    immersed = operator_confirms(
+        f"{spec['duration_min']} min immersion at {spec['depth_m']:.0f} m and "
+        "30 min drying complete?")
 
     # In automated test fixture: use depth sensor + timer relay
     test_log["steps"].append({
         "step": "Immersion",
         "depth_m": spec["depth_m"],
         "duration_min": spec["duration_min"],
-        "passed": True,  # Operator confirmed
-        "note": "Operator confirmed immersion complete"
+        "passed": immersed,
+        "note": "Operator confirmed immersion complete" if immersed
+                else "Immersion not confirmed by operator"
     })
+    if not immersed:
+        fail(f"IP68 TEST NOT COMPLETED — {unit_serial}: immersion not confirmed")
+        test_log["timestamp_end"] = datetime.now().isoformat()
+        test_log["passed"] = False
+        return test_log
 
     # Post-test BLE check
     section("Post-Test BLE Health Check")
-    info("Waiting 30 minutes post-immersion before BLE check...")
-    # In real test: await asyncio.sleep(1800)
     post_check = await ble_health_check(address, "post_ip68")
     test_log["post_check"] = post_check
     test_log["timestamp_end"] = datetime.now().isoformat()
@@ -225,23 +238,31 @@ async def run_drop_test(device_type: str, address: str, unit_serial: str):
     )[:spec["drops"]]
 
     for i, position in enumerate(drop_positions):
-        # In real test: operator performs drop and confirms
+        visual_ok = operator_confirms(
+            f"Drop {i + 1}/{spec['drops']} ({position}) done, no visible damage?")
         test_log["drop_results"].append({
             "drop_number": i + 1,
             "position": position,
             "height_m": spec["height_m"],
-            "visual_ok": True,
-            "note": "No visible damage"
+            "visual_ok": visual_ok,
+            "note": "No visible damage" if visual_ok
+                    else "Damaged, or drop not confirmed by operator"
         })
+        if not visual_ok:
+            break
 
     # Post-test BLE check
     post_check = await ble_health_check(address, "post_drop")
     test_log["post_check"] = post_check
     test_log["timestamp_end"] = datetime.now().isoformat()
-    test_log["passed"] = post_check["connected"]
+    drops_ok = all(d["visual_ok"] for d in test_log["drop_results"])
+    test_log["passed"] = drops_ok and post_check["connected"]
 
     if test_log["passed"]:
         ok(f"DROP TEST PASSED — {spec['drops']} drops from {spec['height_m']}m")
+    elif not drops_ok:
+        fail(f"DROP TEST FAILED — stopped at drop {len(test_log['drop_results'])}: "
+             "damaged or not confirmed")
     else:
         fail(f"DROP TEST FAILED — BLE not responding after drops")
 
@@ -302,6 +323,9 @@ async def run_thermal_test(device_type: str, address: str, unit_serial: str,
 
         # Hot dwell check (+60°C)
         info(f"Cycle {cycle}: Hot dwell at +60°C")
+        if not operator_confirms(f"Cycle {cycle}: 30 min at +60°C complete?"):
+            fail("  +60°C: dwell not confirmed")
+            cycle_log["passed"] = False
         hot_check = await ble_health_check(address, f"cycle{cycle}_hot")
         cycle_log["hot_check"] = hot_check
         if hot_check["connected"]:
@@ -312,6 +336,9 @@ async def run_thermal_test(device_type: str, address: str, unit_serial: str,
 
         # Cold dwell check (-20°C)
         info(f"Cycle {cycle}: Cold dwell at -20°C")
+        if not operator_confirms(f"Cycle {cycle}: 30 min at -20°C complete?"):
+            fail("  -20°C: dwell not confirmed")
+            cycle_log["passed"] = False
         cold_check = await ble_health_check(address, f"cycle{cycle}_cold")
         cycle_log["cold_check"] = cold_check
         if cold_check["connected"]:
@@ -381,15 +408,19 @@ async def run_flex_fatigue_test(device_type: str, address: str, unit_serial: str
 
     checkpoints = list(range(1000, n_cycles + 1, 1000))
     for checkpoint in checkpoints:
+        bent = operator_confirms(f"{checkpoint:,} bend cycles complete, no visible damage?")
         check = await ble_health_check(address, f"flex_{checkpoint}")
         checkpoint_log = {
             "cycles": checkpoint,
             "connected": check["connected"],
             "battery": check.get("battery"),
-            "passed": check["connected"],
+            "passed": bent and check["connected"],
         }
         test_log["checkpoints"].append(checkpoint_log)
 
+        if not bent:
+            fail(f"  {checkpoint:,} cycles: damaged, or not confirmed by operator")
+            break
         if check["connected"]:
             ok(f"  {checkpoint:,} cycles: Connected, battery={check.get('battery')}%")
         else:
