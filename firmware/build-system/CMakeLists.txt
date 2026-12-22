@@ -104,12 +104,15 @@ else()
 endif()
 
 # ─── Compile definitions ──────────────────────────────────────────────────────
+# The nRF5 SDK selects registers, memory sizes and errata by this macro:
+# nRF52840_xxAA -> NRF52840_XXAA, nRF52833_xxAA -> NRF52833_XXAA.
+string(TOUPPER "${NRF_DEVICE}" NRF_DEVICE_DEFINE)
 add_compile_definitions(
     ${EOS_DEVICE_DEFINE}
     EOS_FW_VERSION_MAJOR=${EOS_FW_VERSION_MAJOR}
     EOS_FW_VERSION_MINOR=${EOS_FW_VERSION_MINOR}
     EOS_FW_VERSION_PATCH=${EOS_FW_VERSION_PATCH}
-    NRF52840_XXAA
+    ${NRF_DEVICE_DEFINE}
     SOFTDEVICE_PRESENT
     S140
     NRF_SD_BLE_API_VERSION=7
