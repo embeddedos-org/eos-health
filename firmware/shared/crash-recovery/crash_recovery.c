@@ -88,7 +88,7 @@ int crash_recovery_init(void)
                 log.crash_count,
                 log.entries[(log.entry_count - 1) % CRASH_LOG_MAX_ENTRIES].type);
 
-        /* Safe-boot: 3+ crashes in < 60s → minimal mode */
+        /* Safe-boot: 3+ crashes in a row, each < 60s after boot → minimal mode */
         if (log.safe_boot_count >= 3) {
             LOG_ERR("SAFE BOOT MODE: too many crashes");
             crash_enter_safe_boot();
@@ -199,16 +199,14 @@ void crash_record(crash_type_t type, uint32_t pc, uint32_t lr,
     log.crash_count++;
     log.last_crash_uptime_ms = k_uptime_get_32();
 
-    /* Detect rapid crash loop */
-    if (log.crash_count >= 3) {
-        uint32_t first_crash = log.entries[0].uptime_ms;
-        uint32_t last_crash  = log.entries[idx].uptime_ms;
-        if ((last_crash - first_crash) < 60000) {
-            log.safe_boot_count++;
-        } else {
-            log.safe_boot_count = 0;
-            log.crash_count     = 1;
-        }
+    /* Detect rapid crash loop. Uptime restarts at every boot, so entries of
+     * different boots cannot be subtracted: count the crashes in a row that
+     * came within 60 s of their own boot. */
+    if (log.last_crash_uptime_ms < 60000) {
+        if (log.safe_boot_count < UINT8_MAX) log.safe_boot_count++;
+    } else {
+        log.safe_boot_count = 0;
+        log.crash_count     = 1;
     }
 
     crash_log_save(&log);
