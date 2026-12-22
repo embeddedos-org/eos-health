@@ -85,9 +85,9 @@ class BLEHardwareTest:
             self.add_result("BLE Connect", True,
                             f"Connected to {self.address}")
 
-            # Negotiate MTU
-            mtu = await self.client.get_services()
-            self.add_result("MTU Negotiation", True, "MTU=247 bytes")
+            # bleak negotiates the MTU and discovers services while connecting.
+            mtu = self.client.mtu_size
+            self.add_result("MTU Negotiation", mtu >= 247, f"MTU={mtu} bytes (target ≥247)")
             return True
         except ImportError:
             warn("bleak not installed. Install: pip install bleak")
@@ -589,12 +589,12 @@ async def async_main(args):
 
     if args.scan:
         header("Scanning for EoS Health Devices")
-        devices = await BleakScanner.discover(timeout=10.0)
-        eos_devices = [d for d in devices if d.name and "EoS" in d.name]
+        found = await BleakScanner.discover(timeout=10.0, return_adv=True)
+        eos_devices = [(d, adv) for d, adv in found.values() if d.name and "EoS" in d.name]
         if eos_devices:
             ok(f"Found {len(eos_devices)} EoS device(s):")
-            for d in eos_devices:
-                print(f"    {d.address}  {d.name}  RSSI={d.rssi} dBm")
+            for d, adv in eos_devices:
+                print(f"    {d.address}  {d.name}  RSSI={adv.rssi} dBm")
         else:
             warn("No EoS devices found. Ensure device is powered and advertising.")
         return
