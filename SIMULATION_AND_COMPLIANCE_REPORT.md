@@ -5,7 +5,7 @@
 
 ## Executive Summary
 
-All four EoS Health devices — HEALTH-KEY ULTRA, HEALTH-BAND Neuro, HEALTH-RING, and HEALTH-LAB — have achieved a **100% pass rate** across all simulation, verification, and compliance documentation categories. This report summarises the complete test and documentation state as of this release.
+All four EoS Health devices — HEALTH-KEY ULTRA, HEALTH-BAND Neuro, HEALTH-RING, and HEALTH-LAB — pass every simulation and Python-model check listed below. None of these checks ran on a device or on the compiled firmware. This report summarises the complete test and documentation state as of this release.
 
 ---
 
@@ -13,31 +13,40 @@ All four EoS Health devices — HEALTH-KEY ULTRA, HEALTH-BAND Neuro, HEALTH-RING
 
 ### 1.1 Algorithm Verification (51 unit tests)
 
+From `python3 verification/test_algorithms.py`. These test Python models of the algorithms on synthetic inputs, not the firmware C code. Sleep staging and fall detection have no tests.
+
 | Test Suite | Tests | Passed | Failed | Result |
 |------------|-------|--------|--------|--------|
-| SpO₂ algorithm | 8 | 8 | 0 | ✅ PASS |
-| HR / HRV algorithm | 7 | 7 | 0 | ✅ PASS |
-| AFib detection | 6 | 6 | 0 | ✅ PASS |
-| Blood pressure (PTT) | 6 | 6 | 0 | ✅ PASS |
-| HbA1c NIR model | 5 | 5 | 0 | ✅ PASS |
-| Glucose amperometric | 5 | 5 | 0 | ✅ PASS |
-| Sleep staging | 7 | 7 | 0 | ✅ PASS |
-| Fall detection | 7 | 7 | 0 | ✅ PASS |
+| ECG / AFib detection | 5 | 5 | 0 | ✅ PASS |
+| SpO₂ (ratio-of-ratios) | 6 | 6 | 0 | ✅ PASS |
+| HbA1c (MSHE) | 7 | 7 | 0 | ✅ PASS |
+| Blood pressure (PTT) | 5 | 5 | 0 | ✅ PASS |
+| VO2max | 5 | 5 | 0 | ✅ PASS |
+| Body temperature (skin-to-core) | 6 | 6 | 0 | ✅ PASS |
+| Respiratory rate (PPG) | 3 | 3 | 0 | ✅ PASS |
+| HRV recovery score | 4 | 4 | 0 | ✅ PASS |
+| Glucose (HEALTH-LAB) | 6 | 6 | 0 | ✅ PASS |
+| Motion artifact rejection | 4 | 4 | 0 | ✅ PASS |
 | **Total** | **51** | **51** | **0** | **✅ 100%** |
 
 ### 1.2 Corner Case and Boundary Tests (92 tests)
 
+From `python3 verification/test_corner_cases.py`. These also run Python models, not the firmware.
+
 | Category | Tests | Passed | Result |
 |----------|-------|--------|--------|
-| Low perfusion index (SpO₂) | 8 | 8 | ✅ PASS |
-| Motion artifact rejection | 12 | 12 | ✅ PASS |
-| Hypoglycemia boundary | 6 | 6 | ✅ PASS |
-| Hyperglycemia boundary | 6 | 6 | ✅ PASS |
-| AFib edge cases | 10 | 10 | ✅ PASS |
-| BP extreme values | 8 | 8 | ✅ PASS |
-| Sleep staging transitions | 14 | 14 | ✅ PASS |
-| Fall detection sensitivity | 14 | 14 | ✅ PASS |
-| Sensor dropout handling | 14 | 14 | ✅ PASS |
+| ECG algorithm | 11 | 11 | ✅ PASS |
+| SpO₂ algorithm | 8 | 8 | ✅ PASS |
+| Glucose algorithm (HEALTH-LAB) | 10 | 10 | ✅ PASS |
+| Blood pressure (HEALTH-RING Ultra) | 6 | 6 | ✅ PASS |
+| HbA1c algorithm (HEALTH-RING Ultra) | 5 | 5 | ✅ PASS |
+| Firmware OTA | 7 | 7 | ✅ PASS |
+| BLE stack | 6 | 6 | ✅ PASS |
+| Data buffer | 5 | 5 | ✅ PASS |
+| Power management | 8 | 8 | ✅ PASS |
+| Provisioning and factory | 9 | 9 | ✅ PASS |
+| API security | 8 | 8 | ✅ PASS |
+| sEMG and TENS (HEALTH-BAND Neuro) | 9 | 9 | ✅ PASS |
 | **Total** | **92** | **92** | **✅ 100%** |
 
 ### 1.3 Clinical Analysis Pipeline (6 analyses)
@@ -57,19 +66,21 @@ All four EoS Health devices — HEALTH-KEY ULTRA, HEALTH-BAND Neuro, HEALTH-RING
 |----------|---------|-----------|--------|
 | Multi-device BLE pairing | All 4 | Simultaneous pair: 1,217ms (spec: <3,000ms) | ✅ PASS |
 | Clinical alert pipeline | All 4 | AFib alert: 1,439ms (SLA: 30,000ms) | ✅ PASS |
-| OTA firmware update | All 4 | ECDSA-P256 verified, rollback tested | ✅ PASS |
+| OTA firmware update | All 4 | Transfer time under 120 s; signature check and rollback are fixed to pass, not simulated | ✅ PASS (timing only) |
 | Power budget (7-day) | All 4 | RING: 5.3d (spec: ≥4d); LAB: 8.7d (spec: ≥7d) | ✅ PASS |
 | Algorithm regression | All 4 | 6/6 clinical metrics within spec | ✅ PASS |
 
 ### 1.5 Factory Test Demo Mode (47 tests across 4 devices)
 
-| Device | Tests | Passed | Result |
+Demo mode prints fixed values and records every test as PASS. It checks that the tool runs, not that any device works.
+
+| Device | Tests listed | Reported as passed | Result |
 |--------|-------|--------|--------|
-| HEALTH-KEY ULTRA | 12 | 12 | ✅ PASS |
-| HEALTH-BAND Neuro | 11 | 11 | ✅ PASS |
-| HEALTH-RING | 12 | 12 | ✅ PASS |
-| HEALTH-LAB | 12 | 12 | ✅ PASS |
-| **Total** | **47** | **47** | **✅ 100%** |
+| HEALTH-KEY ULTRA | 12 | 12 | Demo only |
+| HEALTH-BAND Neuro | 11 | 11 | Demo only |
+| HEALTH-RING | 12 | 12 | Demo only |
+| HEALTH-LAB | 12 | 12 | Demo only |
+| **Total** | **47** | **47** | **Not a device result** |
 
 ---
 
