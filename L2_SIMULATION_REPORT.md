@@ -99,12 +99,12 @@ The Pi-network matching simulation shows S11 = **-5.0 dB** at 2.44 GHz against t
 
 **Action:** Add VNA tuning step to the L3 prototype procedure. Not blocking.
 
-### PCB Trace Impedance — PASS
+### PCB Trace Impedance — FINDING
 | Parameter | Result | Specification | Status |
 |---|---|---|---|
 | 50Ω trace width (FR4, h=0.8mm) | 1.110 mm | > 0.1 mm | ✅ Manufacturable |
 | 50Ω trace width (Flex, h=0.1mm) | 0.130 mm | > 0.05 mm | ✅ Manufacturable |
-| 100Ω ECG diff pair spacing | 0.050 mm | ≥ 0.05 mm | ✅ Laser-drilled PCB |
+| 100Ω ECG diff pair spacing (w=0.15mm) | none: 138Ω at 0.050 mm | 100Ω at ≥ 0.05 mm | ❌ Not reached; wider traces needed |
 
 ### EMI — PASS
 The 2 MHz buck converter switching frequency produces -8.3 dBµV at the fundamental, well below the FCC Part 15 Class B limit of 48 dBµV at 30 MHz. The 2 MHz switching frequency was chosen specifically to place the fundamental above the AM broadcast band (530–1700 kHz) and below the 30 MHz conducted EMI measurement band.
