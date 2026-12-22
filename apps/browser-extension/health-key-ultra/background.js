@@ -1,7 +1,6 @@
 // HealthKey Authenticator — Background Service Worker
 const HEALTHKEY_API = "https://api.healthkey.local/v1";
 let deviceConnected = false;
-let sessionToken = null;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.set({ deviceConnected: false, authMode: "totp", lastSync: null });
@@ -27,34 +26,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
+// No fingerprint, NFC or TOTP exchange with a device exists yet, so these
+// report failure rather than a success or a code that nothing produced.
 async function authenticateUser(method) {
-  try {
-    const result = { method, timestamp: Date.now(), success: false };
-    if (method === "fingerprint") {
-      result.success = true;
-      result.confidence = 0.97;
-      result.biometricId = "fp_" + Math.random().toString(36).slice(2,10);
-    } else if (method === "nfc") {
-      result.success = true;
-      result.nfcTag = "NFC:" + Math.random().toString(36).slice(2,14).toUpperCase();
-    } else if (method === "totp") {
-      result.success = true;
-      result.code = Math.floor(100000 + Math.random() * 900000).toString();
-    }
-    if (result.success) {
-      sessionToken = btoa(JSON.stringify({ uid: "user_001", exp: Date.now() + 3600000 }));
-      chrome.storage.local.set({ lastAuth: result });
-      chrome.notifications.create({ type:"basic", iconUrl:"icons/icon48.png",
-        title:"HealthKey Auth", message:`Authenticated via ${method}` });
-    }
-    return result;
-  } catch(e) { return { success: false, error: e.message }; }
+  return { method, success: false, error: "Authentication is not implemented" };
 }
 
-async function generateTOTP(secret) {
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
-  const expires = 30 - (Math.floor(Date.now()/1000) % 30);
-  return { code, expires, algorithm: "SHA1", digits: 6 };
+async function generateTOTP() {
+  return { error: "TOTP is not implemented" };
 }
 
 async function connectHealthKeyDevice() {
