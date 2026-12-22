@@ -51,14 +51,14 @@
 <div class="status-bar">
   <div class="dot disconnected" id="statusDot"></div>
   <span class="status-text" id="statusText">Device not connected</span>
-  <button onclick="connectDevice()" style="margin-left:auto;background:#0ea5e9;color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;">Connect</button>
+  <button id="connectBtn" style="margin-left:auto;background:#0ea5e9;color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;">Connect</button>
 </div>
 <div class="section">
   <div class="section-title">Authenticate</div>
   <div class="auth-grid">
-    <div class="auth-btn" onclick="auth('fingerprint')"><span class="icon">👆</span><span class="label">Fingerprint</span></div>
-    <div class="auth-btn" onclick="auth('nfc')"><span class="icon">📡</span><span class="label">NFC Tap</span></div>
-    <div class="auth-btn" onclick="auth('totp')"><span class="icon">🔢</span><span class="label">TOTP</span></div>
+    <div class="auth-btn" data-method="fingerprint"><span class="icon">👆</span><span class="label">Fingerprint</span></div>
+    <div class="auth-btn" data-method="nfc"><span class="icon">📡</span><span class="label">NFC Tap</span></div>
+    <div class="auth-btn" data-method="totp"><span class="icon">🔢</span><span class="label">TOTP</span></div>
   </div>
   <div class="result-toast" id="authResult"></div>
 </div>
@@ -84,7 +84,7 @@
   </div>
 </div>
 <div class="section">
-  <button class="btn-primary" onclick="syncDevice()">⟳ Sync Device</button>
+  <button class="btn-primary" id="syncBtn">⟳ Sync Device</button>
 </div>
 <script src="popup.js"></script>
 </body>
