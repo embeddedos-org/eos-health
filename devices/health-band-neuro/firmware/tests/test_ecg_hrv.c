@@ -262,6 +262,28 @@ void test_tallest_beat_is_selected_at_negative_polarity(void)
     TEST_ASSERT_TRUE(r >= 1750 && r < 1750 + 75);
 }
 
+/* ─── Test: electrode DC offset does not hide the beats ─────────────────── */
+
+void test_r_peak_found_with_electrode_dc_offset(void)
+{
+    /* The graded record on a DC level of 20 times the tallest beat's
+     * neighbours, at both offset signs and both QRS polarities. */
+    enum { N = 2500 };
+    static int32_t ecg[N];
+    static const int32_t offsets[2] = { 20000, -20000 };
+
+    for (int o = 0; o < 2; o++) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            gen_graded_beats(ecg, N, sign);
+            for (int i = 0; i < N; i++) ecg[i] += offsets[o];
+
+            uint32_t r = UINT32_MAX;
+            TEST_ASSERT_TRUE(ecg_detect_r_peak(ecg, N, &r));
+            TEST_ASSERT_TRUE(r >= 1745 && r <= 1755);
+        }
+    }
+}
+
 /* ─── Test runner ────────────────────────────────────────────────────────── */
 
 int main(void)
@@ -283,5 +305,6 @@ int main(void)
     RUN_TEST(test_rising_shelf_does_not_shift_the_reported_r_peak);
     RUN_TEST(test_tallest_beat_is_selected_at_positive_polarity);
     RUN_TEST(test_tallest_beat_is_selected_at_negative_polarity);
+    RUN_TEST(test_r_peak_found_with_electrode_dc_offset);
     return UNITY_END();
 }
