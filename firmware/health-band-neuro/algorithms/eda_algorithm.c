@@ -47,6 +47,10 @@ void eda_algorithm_init(void)
 
 void eda_process_sample(const eda_sample_t *sample)
 {
+    /* A zero reading (shorted electrodes, failed AD5940 conversion) has no
+     * conductance. 1/0 is infinite and would stay in scl_state for good. */
+    if (!(sample->impedance_ohm > 0.0f)) return;
+
     eda.sample_count++;
 
     /* Convert AD5940 impedance measurement to conductance (µS) */
