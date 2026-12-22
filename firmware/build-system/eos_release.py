@@ -253,7 +253,8 @@ def build_firmware(device: str, tier: str, version: str) -> Path | None:
         f"-DCMAKE_BUILD_TYPE=Release",
         f"-DNRF5_SDK_PATH={os.environ.get('NRF5_SDK_PATH', '/opt/nrf5-sdk')}",
     ]
-    if tier not in ("default", "base"):
+    # CMake defaults both tiers to "ultra", so "base" must be passed as well.
+    if tier != "default":
         cmake_args.append(f"-DEOS_RING_TIER={tier}")
         cmake_args.append(f"-DEOS_LAB_TIER={tier}")
 
