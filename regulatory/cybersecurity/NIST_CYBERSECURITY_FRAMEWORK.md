@@ -242,10 +242,10 @@ Per FDA 2023 Cybersecurity Guidance and NTIA minimum elements:
 | Express | 4.x | MIT | OpenJS Foundation | None active |
 | tRPC | 11.x | MIT | tRPC | None active |
 | Drizzle ORM | 0.x | Apache 2.0 | Drizzle Team | None active |
-| JWT (jose) | 5.x | MIT | Panva | None active |
+| JWT (jose) | 6.x | MIT | Panva | None active |
 | TLS (Node built-in) | 1.3 | Node.js license | OpenJS Foundation | None active |
 
-**SBOM Format:** CycloneDX 1.4 (machine-readable SBOM available at `regulatory/cybersecurity/sbom/`)  
+**SBOM Format:** CycloneDX 1.4 (machine-readable SBOM available at `regulatory/sbom/CYCLONEDX_SBOM.json`)  
 **SBOM Update Frequency:** Every firmware release + quarterly for cloud backend
 
 ---

@@ -116,9 +116,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "aws-sdk-js-v3-3.500.0",
-      "name": "AWS SDK for JavaScript v3",
-      "version": "3.500.0",
+      "bom-ref": "aws-sdk-client-s3-3.907.0",
+      "name": "AWS SDK for JavaScript v3 (S3 client)",
+      "version": "3.907.0",
+      "purl": "pkg:npm/%40aws-sdk/client-s3@3.907.0",
       "supplier": {"name": "Amazon Web Services, Inc."},
       "licenses": [{"license": {"id": "Apache-2.0"}}],
       "externalReferences": [{"type": "vcs", "url": "https://github.com/aws/aws-sdk-js-v3"}],
@@ -127,9 +128,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "express-4.18.2",
+      "bom-ref": "express-4.21.2",
       "name": "Express",
-      "version": "4.18.2",
+      "version": "4.21.2",
+      "purl": "pkg:npm/express@4.21.2",
       "supplier": {"name": "OpenJS Foundation"},
       "licenses": [{"license": {"id": "MIT"}}],
       "externalReferences": [{"type": "vcs", "url": "https://github.com/expressjs/express"}],
@@ -138,16 +140,77 @@
     },
     {
       "type": "library",
-      "bom-ref": "drizzle-orm-0.29.0",
+      "bom-ref": "drizzle-orm-0.44.6",
       "name": "Drizzle ORM",
-      "version": "0.29.0",
+      "version": "0.44.6",
+      "purl": "pkg:npm/drizzle-orm@0.44.6",
       "supplier": {"name": "Drizzle Team"},
       "licenses": [{"license": {"id": "Apache-2.0"}}],
       "externalReferences": [{"type": "vcs", "url": "https://github.com/drizzle-team/drizzle-orm"}],
       "vulnerabilities": [],
       "devices": ["cloud-backend"]
+    },
+    {
+      "type": "library",
+      "bom-ref": "trpc-server-11.6.0",
+      "name": "tRPC Server",
+      "version": "11.6.0",
+      "purl": "pkg:npm/%40trpc/server@11.6.0",
+      "supplier": {"name": "tRPC"},
+      "licenses": [{"license": {"id": "MIT"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/trpc/trpc"}],
+      "vulnerabilities": [],
+      "devices": ["cloud-backend"]
+    },
+    {
+      "type": "library",
+      "bom-ref": "jose-6.1.0",
+      "name": "jose",
+      "version": "6.1.0",
+      "purl": "pkg:npm/jose@6.1.0",
+      "supplier": {"name": "Filip Skokan"},
+      "licenses": [{"license": {"id": "MIT"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/panva/jose"}],
+      "vulnerabilities": [],
+      "devices": ["cloud-backend"]
+    },
+    {
+      "type": "library",
+      "bom-ref": "mysql2-3.15.1",
+      "name": "MySQL2",
+      "version": "3.15.1",
+      "purl": "pkg:npm/mysql2@3.15.1",
+      "supplier": {"name": "Andrey Sidorov"},
+      "licenses": [{"license": {"id": "MIT"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/sidorares/node-mysql2"}],
+      "vulnerabilities": [],
+      "devices": ["cloud-backend"]
+    },
+    {
+      "type": "library",
+      "bom-ref": "ws-8.21.0",
+      "name": "ws",
+      "version": "8.21.0",
+      "purl": "pkg:npm/ws@8.21.0",
+      "supplier": {"name": "WebSockets"},
+      "licenses": [{"license": {"id": "MIT"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/websockets/ws"}],
+      "vulnerabilities": [],
+      "devices": ["cloud-backend"]
+    },
+    {
+      "type": "library",
+      "bom-ref": "zod-4.1.12",
+      "name": "Zod",
+      "version": "4.1.12",
+      "purl": "pkg:npm/zod@4.1.12",
+      "supplier": {"name": "Colin McDonnell"},
+      "licenses": [{"license": {"id": "MIT"}}],
+      "externalReferences": [{"type": "vcs", "url": "https://github.com/colinhacks/zod"}],
+      "vulnerabilities": [],
+      "devices": ["cloud-backend"]
     }
   ],
   "vulnerabilities": [],
-  "notes": "SBOM generated per FDA Cybersecurity Guidance (2023) and NTIA minimum elements. All components verified against NVD CVE database as of 2026-06-01. CVE monitoring via Dependabot and OSV.dev. Next review: 2026-12-01."
+  "notes": "SBOM generated per FDA Cybersecurity Guidance (2023) and NTIA minimum elements. Firmware and mobile components were recorded as checked against the NVD CVE database on 2026-06-01. The cloud-backend versions were taken from apps/web/pnpm-lock.yaml after that date and have not been scanned; only direct server dependencies are listed. CVE monitoring via Dependabot and OSV.dev. Next review: 2026-12-01."
 }
