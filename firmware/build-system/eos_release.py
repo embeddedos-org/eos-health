@@ -111,10 +111,15 @@ def load_or_generate_signing_key(device: str) -> "Ed25519PrivateKey | None":
 
 
 def sign_firmware(binary_path: Path, key: "Ed25519PrivateKey") -> bytes:
-    """Sign firmware binary with Ed25519 and return signature."""
+    """Return the Ed25519 signature over the SHA-256 digest of the binary.
+
+    The digest, not the image, is the signed message: ota_verify_and_apply()
+    in firmware/shared/ota/ota_manager.c verifies the signature over the
+    32-byte hash it received and compared with the image.
+    """
     with open(binary_path, "rb") as f:
         data = f.read()
-    signature = key.sign(data)
+    signature = key.sign(hashlib.sha256(data).digest())
     print(f"  [SIGN] Signed {binary_path.name} ({len(data)} bytes)")
     return signature
 
