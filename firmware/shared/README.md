@@ -145,7 +145,7 @@ eBuild test --target shared --suite accuracy
 | NFC charging detection | +0.1 mA | 24 h | 2.4 mAh |
 | **Total** | | | **79.0 mAh** |
 
-With 25 mAh @ 95% DC-DC efficiency: **~7 days** battery life.
+With 25 mAh @ 95% DC-DC efficiency these rows give about **7 hours** (25 × 0.95 / 79.0 = 0.30 days), not the 7-day target. The rows assume continuous sensing. The duty-cycled model in `simulation/power/power_budget_sim.py` averages 0.80 mA and needs a 170 mAh cell for 7.6 days; see [L2_SIMULATION_REPORT.md](../../L2_SIMULATION_REPORT.md).
 
 ---
 
