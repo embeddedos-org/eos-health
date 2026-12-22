@@ -117,6 +117,22 @@ export class EosHealthClient {
     };
   }
 
+  /** GET a body that is not JSON, such as a CSV or EDF file. */
+  async _download<T>(path: string, read: (resp: Response) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeout);
+    try {
+      const resp = await this._fetch(this.baseUrl + path, {
+        headers: { ...this._headers(), 'Accept': '*/*' },
+        signal: controller.signal,
+      });
+      if (!resp.ok) await this._handleResponse(resp);
+      return await read(resp);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async _handleResponse<T>(resp: Response): Promise<T> {
     if (resp.ok) return resp.json() as Promise<T>;
     const body = await resp.json().catch(() => ({})) as Record<string, unknown>;
@@ -157,8 +173,15 @@ class ECGResource {
   get(params?: DateRangeParams & { includeWaveform?: boolean }) {
     return this.c._get<ECGResponse>('/ecg', params as Record<string, string>);
   }
-  waveform(recordingId: string, format: 'json' | 'csv' | 'edf' = 'json') {
-    return this.c._get(`/ecg/${recordingId}/waveform`, { format });
+  waveform(recordingId: string, format?: 'json'): Promise<unknown>;
+  waveform(recordingId: string, format: 'csv'): Promise<string>;
+  waveform(recordingId: string, format: 'edf'): Promise<ArrayBuffer>;
+  waveform(recordingId: string, format?: 'json' | 'csv' | 'edf'): Promise<unknown>;
+  waveform(recordingId: string, format: 'json' | 'csv' | 'edf' = 'json'): Promise<unknown> {
+    const path = `/ecg/${recordingId}/waveform`;
+    if (format === 'json') return this.c._get(path, { format });
+    return this.c._download<string | ArrayBuffer>(`${path}?format=${format}`, resp =>
+      format === 'csv' ? resp.text() : resp.arrayBuffer());
   }
 }
 
