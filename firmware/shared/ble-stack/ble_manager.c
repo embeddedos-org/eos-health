@@ -70,6 +70,7 @@ static struct {
     int8_t           rssi;
     uint16_t         mtu;
     ble_event_cb_t   event_cb;
+    bool             low_power;  /* SLEEP or OFF requested: no fast advertising */
 } ble_ctx;
 
 static struct k_work_delayable reconnect_work;
@@ -100,6 +101,7 @@ static void connected(struct bt_conn *conn, uint8_t err)
 
     ble_ctx.conn  = bt_conn_ref(conn);
     ble_ctx.state = BLE_STATE_CONNECTED;
+    ble_ctx.low_power = false;
     ble_ctx.reconnect_delay_s = 1;
     ble_ctx.reconnect_attempts = 0;
 
@@ -137,9 +139,17 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 
     bt_conn_unref(ble_ctx.conn);
     ble_ctx.conn  = NULL;
-    ble_ctx.state = BLE_STATE_ADVERTISING;
 
     if (ble_ctx.event_cb) ble_ctx.event_cb(BLE_EVENT_DISCONNECTED);
+
+    if (ble_ctx.low_power) {
+        /* We disconnected to save power. The stack cannot advertise as
+         * connectable until now, so start the slow interval here; after
+         * ble_disable() stay silent. */
+        if (ble_ctx.state != BLE_STATE_OFF) ble_start_advertising(BLE_ADV_SLOW);
+        return;
+    }
+    ble_ctx.state = BLE_STATE_ADVERTISING;
 
     /* Restart advertising with fast interval first */
     ble_start_advertising(BLE_ADV_FAST);
@@ -176,7 +186,7 @@ BT_CONN_CB_DEFINE(conn_callbacks) = {
 /* ── Reconnect with exponential backoff ─────────────────────── */
 static void reconnect_work_fn(struct k_work *work)
 {
-    if (ble_ctx.state == BLE_STATE_CONNECTED) return;
+    if (ble_ctx.state == BLE_STATE_CONNECTED || ble_ctx.low_power) return;
 
     ble_ctx.reconnect_attempts++;
     LOG_INF("BLE reconnect attempt %u (delay was %us)",
@@ -312,14 +322,21 @@ void ble_set_conn_interval(uint16_t interval_units)
 
 void ble_enter_advertising_only(void)
 {
+    ble_ctx.low_power = true;
+    k_work_cancel_delayable(&reconnect_work);
     if (ble_ctx.conn) {
+        /* disconnected() starts the slow advertising */
         bt_conn_disconnect(ble_ctx.conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+        return;
     }
+    bt_le_adv_stop(); /* a running fast set would keep its interval */
     ble_start_advertising(BLE_ADV_SLOW);
 }
 
 void ble_disable(void)
 {
+    ble_ctx.low_power = true;
+    k_work_cancel_delayable(&reconnect_work);
     if (ble_ctx.conn) {
         bt_conn_disconnect(ble_ctx.conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
     }
