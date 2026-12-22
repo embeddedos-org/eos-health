@@ -36,7 +36,9 @@ static void biosensor_thread_fn(void *a, void *b, void *c)
 {
     glucose_cal_t glu_cal;
     const prov_calibration_t *prov_cal = provisioning_get_calibration();
-    if (prov_cal) {
+    /* A slope of 0 means no glucose calibration was provisioned (main() takes
+     * it as the base tier). Used as a sensitivity it would divide by zero. */
+    if (prov_cal && prov_cal->glucose_slope > 0) {
         glu_cal.glucose_sensitivity  = (float)prov_cal->glucose_slope / 100.0f;
         glu_cal.lactate_sensitivity  = 45.0f;
         glu_cal.cortisol_sensitivity = 0.8f;
