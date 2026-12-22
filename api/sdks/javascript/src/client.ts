@@ -76,36 +76,40 @@ export class EosHealthClient {
         if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
       });
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeout);
-    try {
-      const resp = await this._fetch(url.toString(), {
-        headers: this._headers(),
-        signal: controller.signal,
-      });
-      return this._handleResponse<T>(resp);
-    } finally {
-      clearTimeout(timer);
-    }
+    return this._request(url.toString(), {}, resp => this._handleResponse<T>(resp));
   }
 
   async _post<T>(path: string, body: unknown): Promise<T> {
     const url = this.baseUrl + path;
-    const resp = await this._fetch(url, {
+    return this._request(url, {
       method: 'POST',
-      headers: this._headers(),
       body: JSON.stringify(body),
-    });
-    return this._handleResponse<T>(resp);
+    }, resp => this._handleResponse<T>(resp));
   }
 
   async _delete(path: string): Promise<void> {
     const url = this.baseUrl + path;
-    const resp = await this._fetch(url, {
-      method: 'DELETE',
-      headers: this._headers(),
+    await this._request(url, { method: 'DELETE' }, async resp => {
+      if (resp.status !== 204) await this._handleResponse(resp);
     });
-    if (resp.status !== 204) await this._handleResponse(resp);
+  }
+
+  // The timer runs until `read` has consumed the body, not just the headers.
+  private async _request<T>(
+    url: string, init: RequestInit, read: (resp: Response) => Promise<T>,
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeout);
+    try {
+      const resp = await this._fetch(url, {
+        ...init,
+        headers: this._headers(),
+        signal: controller.signal,
+      });
+      return await read(resp);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private _headers(): Record<string, string> {
