@@ -4,8 +4,6 @@ setup(
     name="eos-health",
     version="1.0.0",
     description="Official Python SDK for the EoS Health Developer API",
-    long_description=open("README.md").read(),
-    long_description_content_type="text/markdown",
     author="EoS Health",
     author_email="api@eoshealth.io",
     url="https://developers.eoshealth.io",
