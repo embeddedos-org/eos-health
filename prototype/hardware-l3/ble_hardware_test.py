@@ -369,6 +369,8 @@ class BLEHardwareTest:
                     reconnects += 1
                     warn(f"Disconnected! Reconnecting... (attempt {reconnects})")
                     await self.client.connect()
+                    # A new connection starts without subscriptions.
+                    await self.client.start_notify(CHAR_ECG_UUID, data_handler)
 
             await self.client.stop_notify(CHAR_ECG_UUID)
 
