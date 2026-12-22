@@ -3,6 +3,9 @@ import math
 
 class ECGProcessor:
     SAMPLE_RATE = 250  # Hz
+    QRS_EDGE_FRACTION = 0.1  # of the R height: where the QRS starts and ends
+    QRS_SEARCH_S = 0.12      # s, furthest onset/offset looked for from the R peak
+    QRS_GAP_S = 0.012        # s, baseline crossing allowed inside one QRS
 
     def __init__(self):
         self._samples = []
@@ -61,12 +64,39 @@ class ECGProcessor:
         peaks = self.detect_r_peaks()
         if not peaks:
             return 0.0
-        durations = []
-        for p in peaks:
-            start = max(0, p - int(0.06 * self.SAMPLE_RATE))
-            end = min(len(self._samples)-1, p + int(0.06 * self.SAMPLE_RATE))
-            durations.append((end - start) / self.SAMPLE_RATE * 1000)
-        return round(sum(durations) / len(durations), 1)
+        durations = [d for d in (self._qrs_width_ms(p) for p in peaks) if d is not None]
+        return round(sum(durations) / len(durations), 1) if durations else 0.0
+
+    def _qrs_width_ms(self, peak):
+        """QRS onset-to-offset time around one R peak, or None if it cannot be measured.
+
+        The complex is every sample around the peak that is more than
+        QRS_EDGE_FRACTION of the R height away from the local baseline (the
+        median of +/-400 ms). A short return to the baseline, as between the R
+        and S waves, does not end it.
+        """
+        s = self._samples
+        half = int(0.4 * self.SAMPLE_RATE)
+        window = sorted(s[max(0, peak - half):peak + half + 1])
+        baseline = window[len(window) // 2]
+        level = self.QRS_EDGE_FRACTION * (s[peak] - baseline)
+        if level <= 0:
+            return None
+        limit = int(self.QRS_SEARCH_S * self.SAMPLE_RATE)
+        gap = int(self.QRS_GAP_S * self.SAMPLE_RATE)
+        width = 0
+        for step in (-1, 1):
+            edge = 0  # samples from the peak to the last one inside the complex
+            for k in range(1, limit + 1):
+                i = peak + step * k
+                if not 0 <= i < len(s):
+                    return None  # the complex may be cut off by the end of the record
+                if abs(s[i] - baseline) > level:
+                    edge = k
+                elif k - edge > gap:
+                    break
+            width += edge + 1  # onset/offset: the first sample back at the baseline
+        return width / self.SAMPLE_RATE * 1000
 
     def detect_arrhythmia(self):
         peaks = self.detect_r_peaks()
