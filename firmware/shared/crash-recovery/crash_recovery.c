@@ -18,6 +18,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/arch/cpu.h>
 #include "crash_recovery.h"
+#include "../power/power_manager.h" /* sensor_set_rate() */
 
 LOG_MODULE_REGISTER(crash_recovery, LOG_LEVEL_INF);
 
@@ -26,7 +27,7 @@ LOG_MODULE_REGISTER(crash_recovery, LOG_LEVEL_INF);
 #define CRASH_LOG_MAGIC         0xEA5C0DE1U
 #define CRASH_LOG_MAX_ENTRIES   8
 
-typedef struct {
+struct crash_log_nvm_t { /* typedef in crash_recovery.h */
     uint32_t magic;
     uint32_t crash_count;
     uint32_t last_crash_uptime_ms;
@@ -34,7 +35,7 @@ typedef struct {
     uint8_t  entry_count;
     uint8_t  safe_boot_count;
     uint8_t  _pad[2];
-} crash_log_nvm_t;
+};
 
 /* ── Thread health tracking ─────────────────────────────────── */
 #define MAX_MONITORED_THREADS 8
