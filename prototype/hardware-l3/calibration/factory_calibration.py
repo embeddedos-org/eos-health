@@ -93,11 +93,13 @@ class CalibrationDB:
         self.conn.commit()
 
     def register_unit(self, serial: str, device_type: str, firmware: str = "1.0.0"):
+        # The column defaults to 'calibrated'. Registration happens before any
+        # measurement, so a run that stops early must not leave that status.
         try:
             self.conn.execute("""
                 INSERT OR REPLACE INTO units
-                (serial_number, device_type, manufacture_date, firmware_version)
-                VALUES (?, ?, ?, ?)
+                (serial_number, device_type, manufacture_date, firmware_version, status)
+                VALUES (?, ?, ?, ?, 'in_progress')
             """, (serial, device_type, datetime.now().strftime("%Y-%m-%d"), firmware))
             self.conn.commit()
         except Exception as e:
