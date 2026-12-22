@@ -54,6 +54,9 @@ void eda_process_sample(const eda_sample_t *sample)
 
     /* ── SCL: tonic component (low-pass, τ = 10s) ─────────────── */
     float alpha = 1.0f / (1.0f + EDA_SCL_TAU * EDA_FS);
+    /* Start the filter at the first reading. From 0 it needed about a minute
+     * to reach the true level, and all of that error was reported as SCR. */
+    if (eda.sample_count == 1) eda.scl_state = conductance_uS;
     eda.scl_state = (1.0f - alpha) * eda.scl_state + alpha * conductance_uS;
     eda.result.scl_uS = eda.scl_state;
 
