@@ -145,17 +145,17 @@ public struct BiomarkerResponse: Decodable {
 }
 
 public struct SleepStages: Decodable {
-    public let awakeMins: Int
-    public let lightMins: Int
-    public let deepMins: Int
-    public let remMins: Int
+    public let awakeMin: Int
+    public let lightMin: Int
+    public let deepMin: Int
+    public let remMin: Int
 }
 
 public struct SleepSession: Decodable {
     public let date: String
     public let bedtime: String
     public let wakeTime: String
-    public let totalSleepMins: Int
+    public let totalSleepMin: Int
     public let efficiencyPct: Double
     public let stages: SleepStages
     public let avgHr: Int
@@ -172,7 +172,7 @@ public struct ActivityDay: Decodable {
     public let date: String
     public let steps: Int
     public let caloriesKcal: Int
-    public let activeMins: Int
+    public let activeMin: Int
     public let distanceKm: Double
     public let vo2max: Double?
 }
