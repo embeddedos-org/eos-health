@@ -54,7 +54,7 @@ typedef struct {
     uint16_t dc_idx;
 
     /* Motion rejection */
-    float accel_mag;
+    float accel_mag;      /* Highest of the current window */
 
     /* Results */
     eos_spo2_result_t result;
@@ -81,7 +81,7 @@ static float bpf(float x, float *xbuf, float *ybuf)
 void spo2_process_sample(uint32_t red_raw, uint32_t ir_raw, float accel_mag_g)
 {
     spo2.sample_count++;
-    spo2.accel_mag = accel_mag_g;
+    if (accel_mag_g > spo2.accel_mag) spo2.accel_mag = accel_mag_g;
 
     float red = (float)red_raw;
     float ir  = (float)ir_raw;
@@ -102,6 +102,7 @@ void spo2_process_sample(uint32_t red_raw, uint32_t ir_raw, float accel_mag_g)
     /* Compute SpO₂ every 4 seconds */
     if (spo2.sample_count % SPO2_WINDOW_SAMP == 0) {
         spo2_compute();
+        spo2.accel_mag = 0.0f;
     }
 }
 
