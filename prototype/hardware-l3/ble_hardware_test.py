@@ -585,7 +585,8 @@ async def async_main(args):
         warn("bleak not installed. Install: pip install bleak")
         info("Documenting manual BLE test procedures...")
         print_manual_procedures()
-        return
+        # A requested device test that could not run is not a pass.
+        return not args.addr
 
     if args.scan:
         header("Scanning for EoS Health Devices")
@@ -633,6 +634,7 @@ async def async_main(args):
         with open(report_path, 'w') as f:
             json.dump(report, f, indent=2)
         info(f"Report saved: {report_path}")
+        return report["passed"]
 
 
 def print_manual_procedures():
@@ -685,7 +687,8 @@ def main():
         vna.run(args.device or "health-ring")
         return
 
-    asyncio.run(async_main(args))
+    if asyncio.run(async_main(args)) is False:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
