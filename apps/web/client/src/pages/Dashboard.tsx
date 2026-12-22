@@ -1,4 +1,5 @@
 import { useSimulation } from "@/hooks/useSimulation";
+import { bacStatus, rhythmStatus, type StatusLabel } from "@/lib/dashboardStatus";
 import {
   Activity, AlertTriangle, ArrowUpRight, Battery, Bluetooth,
   Brain, ChevronRight, Flame, Heart, Moon, Wind, Zap,
@@ -109,6 +110,17 @@ function MetricCard({ icon: Icon, label, value, unit, sub, color, spark, trend }
       {sub && <span className="text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>{sub}</span>}
       {spark && <Sparkline data={spark} color={color} />}
     </div>
+  );
+}
+
+/* ── Status Pill ── */
+function StatusPill({ status }: { status: StatusLabel | null }) {
+  if (!status) return <span className="text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>—</span>;
+  return (
+    <span className="pill-optimal"
+      style={status.ok ? undefined : { background: "rgba(255,107,107,0.1)", borderColor: "rgba(255,107,107,0.3)", color: "#FF6B6B" }}>
+      {status.text}
+    </span>
   );
 }
 
@@ -237,7 +249,7 @@ export default function Dashboard() {
               <ECGCanvas data={ecgBuf.slice(-200)} />
               <div className="flex items-center justify-between mt-2">
                 <span className="text-xs font-mono-data" style={{ color: "rgba(255,255,255,0.25)" }}>25mm/s · 10mm/mV</span>
-                <span className="pill-optimal">Sinus Rhythm</span>
+                <StatusPill status={rhythmStatus(h)} />
               </div>
             </div>
 
@@ -285,7 +297,7 @@ export default function Dashboard() {
                   </span>
                   <span className="text-sm mb-1" style={{ color: "rgba(255,255,255,0.4)" }}>BAC %</span>
                 </div>
-                <span className="pill-optimal">Sober</span>
+                <StatusPill status={bacStatus(h)} />
                 <p className="text-xs mt-3" style={{ color: "rgba(255,255,255,0.3)" }}>VOC: Normal · Last test: Just now</p>
               </div>
             </div>
