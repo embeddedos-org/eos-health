@@ -74,7 +74,7 @@ public final class EosHealthClient: Sendable {
             components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
         }
         let (data, response) = try await session.data(from: components.url!)
-        try handleResponse(response, data: data)
+        try Self.handleResponse(response, data: data)
         return try JSONDecoder.eosDecoder.decode(T.self, from: data)
     }
 
@@ -83,7 +83,7 @@ public final class EosHealthClient: Sendable {
         request.httpMethod = "POST"
         request.httpBody = try JSONEncoder().encode(body)
         let (data, response) = try await session.data(for: request)
-        try handleResponse(response, data: data)
+        try Self.handleResponse(response, data: data)
         return try JSONDecoder.eosDecoder.decode(T.self, from: data)
     }
 
@@ -92,11 +92,11 @@ public final class EosHealthClient: Sendable {
         request.httpMethod = "DELETE"
         let (data, response) = try await session.data(for: request)
         if (response as? HTTPURLResponse)?.statusCode != 204 {
-            try handleResponse(response, data: data)
+            try Self.handleResponse(response, data: data)
         }
     }
 
-    private func handleResponse(_ response: URLResponse, data: Data) throws {
+    static func handleResponse(_ response: URLResponse, data: Data) throws {
         guard let http = response as? HTTPURLResponse else { return }
         switch http.statusCode {
         case 200...299: return
@@ -162,7 +162,8 @@ class BaseResource {
         if !params.isEmpty {
             components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
         }
-        let (data, _) = try await session.data(from: components.url!)
+        let (data, response) = try await session.data(from: components.url!)
+        try EosHealthClient.handleResponse(response, data: data)
         return try JSONDecoder.eosDecoder.decode(T.self, from: data)
     }
 }
