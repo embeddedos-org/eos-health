@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle, Clock, Heart, Play, Square } from "lucide-r
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ecgSaveProblem } from "@/lib/ecgRecording";
 
 const CANVAS_H = 200;
 
@@ -98,17 +99,25 @@ export default function ECGViewer() {
     drawECG(canvas, sim.ecgBuffer, null);
   }, [sim.ecgBuffer, recording]);
 
-  // Timer
+  // Timer: counts recorded signal, so it stands still while disconnected
   useEffect(() => {
-    if (recording) {
+    if (recording && sim.connected) {
       timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
     } else {
       if (timerRef.current) clearInterval(timerRef.current);
     }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [recording]);
+  }, [recording, sim.connected]);
 
   const handleStop = () => {
+    const problem = ecgSaveProblem(elapsed, activeDevice !== undefined);
+    if (problem) {
+      toast.error(problem);
+      setRecording(false);
+      setElapsed(0);
+      return;
+    }
+
     setRecording(false);
     cancelAnimationFrame(animRef.current);
     const anomalyTypes = sim.anomalyLog.map(a => a.anomaly);
