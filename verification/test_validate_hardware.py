@@ -76,5 +76,40 @@ class PowerConsumptionTest(unittest.TestCase):
                 self.assertEqual(power_result(text, "POWER-CONSUMPTION")["level"], "PASS")
 
 
+def bom_result(build):
+    """Build a device folder with build(dev); return the BOM-PRESENT result."""
+    before = len(vh.RESULTS)
+    with tempfile.TemporaryDirectory() as tmp:
+        dev = Path(tmp) / "dev"
+        dev.mkdir()
+        (dev / "README.md").write_text("# Device\n", encoding="utf-8")
+        build(dev)
+        with contextlib.redirect_stdout(io.StringIO()):
+            vh.validate_bom(dev, "DEV")
+    (result,) = [r for r in vh.RESULTS[before:] if r["check"] == "BOM-PRESENT"]
+    return result
+
+
+class BomPresentTest(unittest.TestCase):
+    def test_empty_bom_folder_is_not_a_bom(self):
+        # The device trees ship hardware/.../bom/ holding only .gitkeep.
+        def build(dev):
+            (dev / "hardware" / "bom").mkdir(parents=True)
+            (dev / "hardware" / "bom" / ".gitkeep").write_text("", encoding="utf-8")
+
+        result = bom_result(build)
+        self.assertEqual(result["level"], "WARN")
+        self.assertIn("No BOM file or table found", result["msg"])
+
+    def test_bom_file_still_found(self):
+        def build(dev):
+            (dev / "hardware" / "bom").mkdir(parents=True)
+            (dev / "hardware" / "bom" / "board_bom.csv").write_text("Ref,Part\n", encoding="utf-8")
+
+        result = bom_result(build)
+        self.assertEqual(result["level"], "PASS")
+        self.assertIn("board_bom.csv", result["msg"])
+
+
 if __name__ == "__main__":
     unittest.main()
