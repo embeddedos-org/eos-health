@@ -10,6 +10,7 @@ import sys
 import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -170,6 +171,47 @@ class PpkiiHourlyAverageTest(unittest.TestCase):
         # start, then (loop check, elapsed) pairs; the hour mark is hit at 3600.
         times = [0, 0, 1, 1, 3600, 7200]
         self.assertEqual(_hourly_lines(chunks, times, 2), ["1h: avg=62.3 µA"])
+
+
+class PpkiiStopEarlyTest(unittest.TestCase):
+    """Ctrl+C, which the profile tells the operator to press, keeps the run."""
+
+    def test_ctrl_c_keeps_the_samples_measured_so_far(self):
+        package, module = _fake_ppk2_modules([[500.0, 1500.0]])
+        calls = {"get_data": 0, "stopped": False}
+
+        def get_data(self):
+            calls["get_data"] += 1
+            if calls["get_data"] > 1:
+                raise KeyboardInterrupt  # the operator presses Ctrl+C
+            return b"x"
+
+        def stop_measuring(self):
+            calls["stopped"] = True
+
+        module.PPK2_API.get_data = get_data
+        module.PPK2_API.stop_measuring = stop_measuring
+        out = io.StringIO()
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)  # run_ppkii_profile writes its CSV under the cwd
+            try:
+                with mock.patch.dict(sys.modules, {"ppk2_api": package,
+                                                   "ppk2_api.ppk2_api": module}), \
+                     contextlib.redirect_stdout(out):
+                    try:
+                        eos_bringup.run_ppkii_profile("health-ring", "EOS-RNG-TEST-0001", 1)
+                    except KeyboardInterrupt:
+                        # Re-raised as a failure so the test runner keeps going.
+                        self.fail("Ctrl+C escaped run_ppkii_profile; the run was lost")
+                csvs = list(Path(tmp).rglob("*.csv"))
+                rows = csvs[0].read_text(encoding="utf-8").splitlines() if csvs else []
+            finally:
+                os.chdir(cwd)
+        self.assertTrue(calls["stopped"])
+        self.assertIn("Average current: 1.000 mA", out.getvalue())
+        self.assertEqual(len(csvs), 1)
+        self.assertEqual(rows, ["timestamp_us,current_ua", "0,500.00", "10,1500.00"])
 
 
 if __name__ == "__main__":
