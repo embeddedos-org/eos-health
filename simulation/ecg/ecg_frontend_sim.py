@@ -119,7 +119,8 @@ def compute_noise_floor(freqs):
 
 def simulate_ecg_signal(duration=5.0, fs=512):
     """Generate a realistic synthetic ECG waveform."""
-    t = np.linspace(0, duration, int(duration * fs))
+    # Exactly 1/fs apart: linspace(0, duration, N) would step duration/(N-1).
+    t = np.arange(int(duration * fs)) / fs
     ecg = np.zeros_like(t)
 
     # Heart rate in samples
