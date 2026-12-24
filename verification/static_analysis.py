@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+from check_firmware_syntax import strip_block_comments
+
 FIRMWARE_ROOT = Path(__file__).parent.parent / "firmware"
 ISSUES = []
 PASS_COUNT = 0
@@ -43,6 +45,9 @@ def analyze_file(filepath: Path) -> int:
         return 1
 
     lines = text.splitlines()
+    # Analysed text with every /* */ comment removed. Newlines are kept, so
+    # code_lines[i - 1] is still physical line i.
+    code_lines = strip_block_comments(text).splitlines()
     issue_count = 0
     fname = filepath.name
 
@@ -56,9 +61,9 @@ def analyze_file(filepath: Path) -> int:
         if stripped.startswith('//') or stripped.startswith('* ') or stripped.startswith('*/') or stripped == '*':
             continue
 
-        # Remove inline comments for analysis
-        code = re.sub(r'//.*$', '', line)
-        code = re.sub(r'/\*.*?\*/', '', code)
+        # Remove comments for analysis; a /* */ comment can span lines, so
+        # the opening line of one is not analysed as code.
+        code = re.sub(r'//.*$', '', code_lines[i - 1])
 
         # ── Rule 1: Null pointer dereference risk ──────────────────────────
         # Pattern: pointer used without NULL check after assignment
