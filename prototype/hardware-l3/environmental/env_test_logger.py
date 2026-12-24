@@ -347,7 +347,10 @@ async def run_flex_fatigue_test(device_type: str, address: str, unit_serial: str
     """
     if device_type not in ("health-band-neuro", "health-lab"):
         info(f"Flex fatigue test not applicable to {device_type}")
-        return {"passed": True, "note": "Not applicable"}
+        # Same identifying fields as a real run, so the saved log and the
+        # summary report say which unit and test this was.
+        return {"test": "Flex Fatigue", "device_type": device_type, "serial": unit_serial,
+                "passed": True, "note": "Not applicable"}
 
     header(f"Flex Fatigue Test: {unit_serial} ({n_cycles:,} cycles)")
 
