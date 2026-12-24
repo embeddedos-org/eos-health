@@ -305,7 +305,10 @@ def main():
             all_passed = False
             continue
 
-        cmd = [sys.executable, str(script_path)] + suite_config["args"]
+        # The suites print ✅/⚠️. Into a pipe a child writes the locale's
+        # encoding (cp1252 on Windows) and crashes on them; -X utf8 makes it
+        # write UTF-8, and the output is decoded as UTF-8 to match.
+        cmd = [sys.executable, "-X", "utf8", str(script_path)] + suite_config["args"]
         info(f"Running: {' '.join(cmd)}")
 
         try:
@@ -313,6 +316,7 @@ def main():
                 cmd,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=suite_config["timeout"],
                 cwd=Path(__file__).parent.parent.parent  # eos-health root
             )
