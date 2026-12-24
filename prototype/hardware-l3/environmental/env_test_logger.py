@@ -33,6 +33,15 @@ def section(msg):print(f"\n{BOLD}{'─'*60}\n  {msg}\n{'─'*60}{NC}")
 
 LOG_DIR = Path("prototype/hardware-l3/environmental/logs")
 
+# Serial device codes, as in bringup/eos_bringup.py (EOS-RNG-20260601-0001).
+# args.device[:3] gave "HEA" for every device.
+DEVICE_CODES = {
+    "health-key-ultra":  "KEY",
+    "health-band-neuro": "BND",
+    "health-ring":       "RNG",
+    "health-lab":        "LAB",
+}
+
 
 # ── BLE Health Check ──────────────────────────────────────────────────────────
 async def ble_health_check(address: str, label: str) -> dict:
@@ -459,7 +468,7 @@ async def async_main(args):
         ok(f"Report saved: {report_path}")
         return
 
-    serial = args.serial or f"EOS-{args.device[:3].upper()}-{datetime.now().strftime('%Y%m%d')}-0001"
+    serial = args.serial or f"EOS-{DEVICE_CODES[args.device]}-{datetime.now().strftime('%Y%m%d')}-0001"
 
     test_map = {
         "ip68":    run_ip68_test,
