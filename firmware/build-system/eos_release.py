@@ -317,6 +317,9 @@ def main():
     parser.add_argument("--bin", help="Path to existing binary (for --sign-only)")
     parser.add_argument("--no-build", action="store_true", help="Skip build, use existing binary")
     args = parser.parse_args()
+    # Without --bin, --sign-only fell through to a full CMake build.
+    if args.sign_only and not args.bin:
+        parser.error("--sign-only needs --bin <existing binary>")
 
     print("=" * 60)
     print("  EoS Health Firmware Release Pipeline")
