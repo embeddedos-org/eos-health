@@ -132,7 +132,9 @@ class ScriptPathTest(unittest.TestCase):
     def test_started_from_runner_directory(self):
         code, run, script = self.run_firmware_suite_from("prototype/test-runner")
         self.assertEqual(code, 0)
-        self.assertEqual(Path(run.call_args.args[0][1]), script)
+        # The script is the last element: interpreter flags (-X utf8) come
+        # before it and the firmware suite takes no arguments.
+        self.assertEqual(Path(run.call_args.args[0][-1]), script)
 
 
 class ReportDirTest(unittest.TestCase):
