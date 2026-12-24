@@ -89,5 +89,36 @@ class BalanceCountTest(unittest.TestCase):
         self.assertEqual(errors_for(src), [])
 
 
+class UnsafeCallTest(unittest.TestCase):
+    """The strcpy/sprintf/gets rule reports calls, not mentions."""
+
+    def issues_for(self, source):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.c"
+            path.write_text(source, encoding="utf-8")
+            return [(i["level"], i["line"], i["msg"])
+                    for i in check_firmware_syntax.check_file(path)]
+
+    def test_mentions_in_comments_and_strings_are_not_calls(self):
+        for src in ('// gets() is banned; read with fgets()\n',
+                    '/* Callers must not use gets() here. */\n',
+                    '/*\n   Never strcpy() or sprintf() into buf;\n   gets() too.\n*/\n',
+                    'void f(void) { log("gets() and strcpy( are banned"); }\n'):
+            with self.subTest(src=src):
+                self.assertEqual(self.issues_for(src), [])
+
+    def test_real_calls_still_reported_on_their_line(self):
+        src = ('/* reads a line */\n'
+               'void f(char *buf, const char *s)\n'
+               '{\n'
+               '    gets(buf);\n'
+               '    strcpy(buf, s);\n'
+               '}\n')
+        self.assertEqual(self.issues_for(src), [
+            ("ERROR", 4, "gets() is unsafe — use fgets()"),
+            ("WARN", 5, "Use strncpy instead of strcpy (buffer overflow risk)"),
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
