@@ -123,12 +123,12 @@ static float apply_sos2(biquad_t bq[2], float x)
 
 /** Convert 24-bit ADS1299 ADC count to microvolts
  *  Gain = 24 (default PGA setting)
- *  LSB = (2 * Vref) / (Gain * 2^24) = (2 * 2.4V) / (24 * 16777216) ≈ 11.92 nV
+ *  LSB = (2 * Vref) / (Gain * 2^24) = (2 * 4.5V) / (24 * 16777216) ≈ 22.35 nV
  */
 static inline float adc_to_uv(int32_t raw)
 {
-    /* LSB in nV: (2 * 2400000 nV) / (24 * 16777216) = 11.921 nV */
-    return (float)raw * 0.011921f;  /* result in µV */
+    const float lsb_uv = (2.0f * HBN_VREF_MV * 1000.0f) / (24.0f * 16777216.0f);
+    return (float)raw * lsb_uv;
 }
 
 /* ─── Common Average Reference (CAR) ────────────────────────────────────── */

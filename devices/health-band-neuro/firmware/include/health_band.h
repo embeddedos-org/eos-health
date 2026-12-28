@@ -42,7 +42,7 @@ extern "C" {
 #define HBN_EEG_RESOLUTION     24    /**< bits — ADS1299 ADC resolution       */
 #define HBN_SEMG_RESOLUTION    16    /**< bits — sEMG ADC resolution          */
 #define HBN_ECG_RESOLUTION     24    /**< bits — ADS1292R ADC resolution      */
-#define HBN_VREF_MV          2400    /**< mV — ADS1299 internal reference     */
+#define HBN_VREF_MV          4500    /**< mV — ADS1299 internal reference     */
 
 /* ─── Buffer sizes ───────────────────────────────────────────────────────── */
 #define HBN_EEG_FRAME_SAMPLES   250  /**< 1-second EEG frame at 250 Hz       */
