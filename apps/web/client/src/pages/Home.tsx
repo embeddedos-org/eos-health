@@ -22,6 +22,23 @@ function useCounter(target: number, duration = 1800, start = false) {
   return val;
 }
 
+/* ── Navigation and footer links ───────────────────────── */
+const REPO_URL = "https://github.com/embeddedos-org/eos-health";
+
+const NAV_LINKS = [
+  { label: "Products", href: "#products" },
+  { label: "Compare", href: "#compare" },
+  { label: "Patents", href: `${REPO_URL}#patent-portfolio` },
+  { label: "Research", href: `${REPO_URL}/tree/main/academic` },
+];
+
+const FOOTER_LINKS = [
+  { label: "GitHub", href: REPO_URL },
+  { label: "Research", href: `${REPO_URL}/tree/main/academic` },
+  { label: "Patents", href: `${REPO_URL}#patent-portfolio` },
+  { label: "Contact", href: `${REPO_URL}/issues` },
+];
+
 /* ── Competitor comparison data ────────────────────────── */
 const COMPETITORS = [
   {
@@ -193,11 +210,11 @@ export default function Home() {
           </div>
 
           <div className="hidden md:flex items-center gap-1">
-            {["Products", "Compare", "Patents", "Research"].map(item => (
-              <a key={item} href={`#${item.toLowerCase()}`}
+            {NAV_LINKS.map(({ label, href }) => (
+              <a key={label} href={href}
                 className="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 hover:bg-white/5"
                 style={{ color: "oklch(65% 0.035 240)" }}>
-                {item}
+                {label}
               </a>
             ))}
           </div>
@@ -560,9 +577,9 @@ export default function Home() {
             <span className="font-display font-semibold" style={{ color: "oklch(65% 0.035 240)" }}>EoS Health</span>
           </div>
           <div className="flex items-center gap-6">
-            {["GitHub", "Research", "Patents", "Contact"].map(l => (
-              <a key={l} href="#" className="text-sm transition-colors hover:text-white"
-                style={{ color: "oklch(50% 0.03 240)" }}>{l}</a>
+            {FOOTER_LINKS.map(({ label, href }) => (
+              <a key={label} href={href} className="text-sm transition-colors hover:text-white"
+                style={{ color: "oklch(50% 0.03 240)" }}>{label}</a>
             ))}
           </div>
           <p className="text-xs" style={{ color: "oklch(40% 0.02 240)" }}>
