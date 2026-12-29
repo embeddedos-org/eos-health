@@ -135,7 +135,8 @@ export default function Dashboard() {
     ws.onmessage = (e) => {
       try {
         const d = JSON.parse(e.data);
-        if (d.type === "ecg") setEcgBuf(p => [...p, ...d.samples].slice(-300));
+        // The server sends { type: "ecg", payload: { samples, ... } }.
+        if (d.type === "ecg") setEcgBuf(p => [...p, ...d.payload.samples].slice(-300));
       } catch {}
     };
     return () => ws.close();
