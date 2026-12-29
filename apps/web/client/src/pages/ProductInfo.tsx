@@ -4,7 +4,7 @@ import {
   Clock, Award, TrendingUp
 } from "lucide-react";
 import { useParams } from "wouter";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 
 /* ─── HEALTH-KEY ULTRA ─── */
@@ -147,6 +147,9 @@ export default function ProductInfo() {
   const product = products[deviceKey as keyof typeof products] ?? hku;
   const [activeTab, setActiveTab] = useState<Tab>("specs");
   const [selectedProduct, setSelectedProduct] = useState<typeof hku>(product);
+
+  // The page stays mounted when only the device in the address changes.
+  useEffect(() => setSelectedProduct(product), [product]);
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: "specs", label: "Specifications", icon: Layers },
@@ -420,12 +423,12 @@ export default function ProductInfo() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Link href="/app/products/health-key-ultra"
+            <Link href="/app/products/health-key-ultra" onClick={() => setSelectedProduct(hku)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold"
               style={{ background: "rgba(0,229,204,0.06)", border: "1px solid rgba(0,229,204,0.15)", color: "#00E5CC" }}>
               HEALTH-KEY ULTRA <ArrowRight size={11} />
             </Link>
-            <Link href="/app/products/health-band-neuro"
+            <Link href="/app/products/health-band-neuro" onClick={() => setSelectedProduct(hbn)}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold"
               style={{ background: "rgba(124,58,237,0.06)", border: "1px solid rgba(124,58,237,0.2)", color: "#A78BFA" }}>
               HEALTH-BAND Neuro <ArrowRight size={11} />
