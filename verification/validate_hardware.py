@@ -180,7 +180,8 @@ def validate_bom(device_dir: Path, device_name: str):
                 # Check for verified critical ICs
                 verified_found = []
                 for ic, pns in VERIFIED_PARTS.items():
-                    if ic in readme:
+                    # Check 3: the IC's verified part number, not just its name.
+                    if any(pn in readme for pn in pns):
                         verified_found.append(ic)
                 check_issue("PASS" if verified_found else "WARN",
                             device_name, "BOM-VERIFIED-ICS",
