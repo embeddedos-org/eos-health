@@ -21,6 +21,12 @@ function normalizeKey(relKey: string): string {
   return relKey.replace(/^\/+/, "");
 }
 
+// Encode each segment so "#", "?" and "%" in a file name survive the trip
+// through the /manus-storage/* proxy, which decodes the path.
+function proxyUrl(key: string): string {
+  return `/manus-storage/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 function appendHashSuffix(relKey: string): string {
   const hash = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
   const lastDot = relKey.lastIndexOf(".");
@@ -68,12 +74,12 @@ export async function storagePut(
     throw new Error(`Storage upload to S3 failed (${uploadResp.status})`);
   }
 
-  return { key, url: `/manus-storage/${key}` };
+  return { key, url: proxyUrl(key) };
 }
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   const key = normalizeKey(relKey);
-  return { key, url: `/manus-storage/${key}` };
+  return { key, url: proxyUrl(key) };
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
