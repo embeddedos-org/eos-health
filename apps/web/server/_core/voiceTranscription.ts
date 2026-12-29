@@ -173,8 +173,9 @@ export async function transcribeAudio(
     // Step 5: Parse and return the transcription result
     const whisperResponse = await response.json() as WhisperResponse;
     
-    // Validate response structure
-    if (!whisperResponse.text || typeof whisperResponse.text !== 'string') {
+    // Validate response structure. An empty string is a valid transcript
+    // (silent or no-speech audio), so only the type is checked.
+    if (typeof whisperResponse.text !== 'string') {
       return {
         error: "Invalid transcription response",
         code: "SERVICE_ERROR",
