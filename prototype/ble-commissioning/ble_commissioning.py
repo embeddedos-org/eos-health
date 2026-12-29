@@ -114,6 +114,11 @@ async def scan_for_eos_devices(timeout: float = 10.0) -> list:
 
     def detection_callback(device, advertisement_data):
         name = device.name or ""
+        # bleak calls back for every advertisement and scan response it
+        # sees, so one board would otherwise be listed (and, for "all",
+        # validated) once per advertisement.
+        if any(d["address"] == device.address for d in devices_found):
+            return
         if any(name.startswith(prefix) for prefix in ["EoS KEY", "EoS BAND", "EoS RING", "EoS LAB"]):
             devices_found.append({
                 "address": device.address,
