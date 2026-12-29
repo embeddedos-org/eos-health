@@ -97,6 +97,9 @@ class BiomarkersResource:
     def get(self, start_date=None, end_date=None, analytes=None):
         params = _date_params(start_date, end_date)
         if analytes:
+            # A single name is one analyte; ",".join("glucose") would send g,l,u,c,o,s,e.
+            if isinstance(analytes, str):
+                analytes = [analytes]
             params["analytes"] = ",".join(analytes)
         return self._c._get("/biomarkers", params)
 
