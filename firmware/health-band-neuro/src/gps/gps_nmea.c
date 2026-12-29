@@ -10,6 +10,7 @@
  */
 
 #include "health_band.h"
+#include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -23,7 +24,10 @@ static bool nmea_checksum_valid(const char *sentence)
     const char *p = sentence + 1;
     uint8_t calc = 0;
     while (*p && *p != '*') calc ^= (uint8_t)*p++;
-    if (*p != '*') return false;
+    /* NMEA 0183: exactly two hex digits follow '*'. Checking p[1] first
+     * also stops p[2] being read past the end of "...*". */
+    if (*p != '*' || !isxdigit((unsigned char)p[1]) ||
+        !isxdigit((unsigned char)p[2])) return false;
     char hex[3] = { p[1], p[2], '\0' };
     uint8_t expected = (uint8_t)strtol(hex, NULL, 16);
     return calc == expected;

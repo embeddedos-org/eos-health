@@ -169,6 +169,32 @@ void test_bad_checksum_returns_error(void)
     TEST_ASSERT_EQUAL(HBN_ERR_CHECKSUM, r);
 }
 
+/* ─── Test: checksum must be two hex digits ──────────────────────────────── */
+
+void test_missing_or_partial_checksum_returns_error(void)
+{
+    gps_fix_t fix;
+    /* Body XOR is 0x00; nothing follows '*'. The explicit extra '\0' keeps
+     * the byte after the terminator defined for the parser before the fix. */
+    static const char no_digits[] =
+        "$GPGGA,123500,4807.038,N,01131.000,E,1,08,0.9,006.4,,46.9,M,,*\0";
+    memset(&fix, 0, sizeof(fix));
+    TEST_ASSERT_EQUAL(HBN_ERR_CHECKSUM, gps_parse_nmea(no_digits, &fix));
+
+    /* Body XOR is 0x06: one digit, and a digit followed by junk. */
+    memset(&fix, 0, sizeof(fix));
+    TEST_ASSERT_EQUAL(HBN_ERR_CHECKSUM, gps_parse_nmea(
+        "$GPGGA,123500,4807.038,N,01131.000,E,1,08,0.9,000.4,,46.9,M,,*6", &fix));
+    memset(&fix, 0, sizeof(fix));
+    TEST_ASSERT_EQUAL(HBN_ERR_CHECKSUM, gps_parse_nmea(
+        "$GPGGA,123500,4807.038,N,01131.000,E,1,08,0.9,000.4,,46.9,M,,*6Z", &fix));
+
+    /* The same body with its full checksum still parses. */
+    memset(&fix, 0, sizeof(fix));
+    TEST_ASSERT_EQUAL(HBN_OK, gps_parse_nmea(
+        "$GPGGA,123500,4807.038,N,01131.000,E,1,08,0.9,000.4,,46.9,M,,*06", &fix));
+}
+
 /* ─── Test: southern hemisphere coordinates ──────────────────────────────── */
 
 void test_southern_hemisphere_negative_latitude(void)
@@ -199,6 +225,7 @@ int main(void)
     RUN_TEST(test_null_sentence_returns_invalid);
     RUN_TEST(test_null_output_returns_invalid);
     RUN_TEST(test_bad_checksum_returns_error);
+    RUN_TEST(test_missing_or_partial_checksum_returns_error);
     RUN_TEST(test_southern_hemisphere_negative_latitude);
     return UNITY_END();
 }
