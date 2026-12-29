@@ -50,7 +50,12 @@ function BLEScanPanel({ onPaired }: { onPaired: () => void }) {
       sim.setDevice(device.deviceType as "HEALTH-KEY ULTRA" | "HEALTH-BAND Neuro");
       onPaired();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => {
+      toast.error(e.message);
+      // Back to the list, so that the user can try again
+      setPairingId(null);
+      setScanState("found");
+    },
   });
 
   const startScan = () => {
