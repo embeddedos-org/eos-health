@@ -148,6 +148,8 @@ def validate_bom(device_dir: Path, device_name: str):
     # Look for BOM files
     bom_files = list(device_dir.rglob("*.csv")) + list(device_dir.rglob("*BOM*")) + \
                 list(device_dir.rglob("*bom*"))
+    # rglob also matches folders, such as an empty hardware/.../bom/.
+    bom_files = [p for p in bom_files if p.is_file()]
 
     if not bom_files:
         # Check README for BOM table
