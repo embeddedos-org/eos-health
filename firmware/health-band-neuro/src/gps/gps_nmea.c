@@ -88,7 +88,9 @@ static bool parse_gpgga(const char *sentence, gps_fix_t *out)
     out->latitude   = nmea_coord_to_deg(lat_str,  lat_hemi ? lat_hemi[0] : 'N');
     out->longitude  = nmea_coord_to_deg(lon_str,  lon_hemi ? lon_hemi[0] : 'E');
     out->altitude_m = alt_str  ? (float)atof(alt_str)  : 0.0f;
-    out->hdop       = hdop_str ? (float)atof(hdop_str) : 99.0f;
+    /* nmea_field() returns "" (never NULL) for an empty field; an unknown
+     * HDOP must read as poor (99), not as a perfect 0.0. */
+    out->hdop       = hdop_str[0] ? (float)atof(hdop_str) : 99.0f;
     out->satellites = sats     ? (uint8_t)atoi(sats)   : 0;
     return true;
 }

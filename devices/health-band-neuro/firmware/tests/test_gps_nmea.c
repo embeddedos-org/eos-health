@@ -169,6 +169,22 @@ void test_bad_checksum_returns_error(void)
     TEST_ASSERT_EQUAL(HBN_ERR_CHECKSUM, r);
 }
 
+/* ─── Test: empty HDOP field ─────────────────────────────────────────────── */
+
+void test_gpgga_empty_hdop_reads_as_unknown(void)
+{
+    /* Valid fix, HDOP field (field 8) left empty. */
+    const char *sentence =
+        "$GPGGA,123519,4807.038,N,01131.000,E,1,08,,545.4,M,46.9,M,,*60";
+    gps_fix_t fix;
+    memset(&fix, 0, sizeof(fix));
+
+    TEST_ASSERT_EQUAL(HBN_OK, gps_parse_nmea(sentence, &fix));
+    TEST_ASSERT_TRUE(fix.fix_valid);
+    TEST_ASSERT_EQUAL_FLOAT(99.0f, fix.hdop);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 545.4f, fix.altitude_m);
+}
+
 /* ─── Test: southern hemisphere coordinates ──────────────────────────────── */
 
 void test_southern_hemisphere_negative_latitude(void)
@@ -199,6 +215,7 @@ int main(void)
     RUN_TEST(test_null_sentence_returns_invalid);
     RUN_TEST(test_null_output_returns_invalid);
     RUN_TEST(test_bad_checksum_returns_error);
+    RUN_TEST(test_gpgga_empty_hdop_reads_as_unknown);
     RUN_TEST(test_southern_hemisphere_negative_latitude);
     return UNITY_END();
 }
