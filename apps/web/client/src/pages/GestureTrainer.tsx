@@ -112,6 +112,9 @@ export default function GestureTrainer() {
   });
 
   const startRecording = async (gestureId: number) => {
+    // One recording at a time. The selected card's "Recording…" button stays
+    // enabled, and every button is enabled during the 2 s "done" display.
+    if (trainState !== "idle") return;
     setSelectedId(gestureId);
     setTrainState("recording");
     setTrainProgress(0);
