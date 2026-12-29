@@ -32,7 +32,10 @@ vi.mock("react", async (original) => ({
 vi.mock("@/hooks/useSimulation", () => ({
   useSimulation: () => ({ health: null, connected: false, anomalyLog: [] }),
 }));
-vi.mock("lucide-react", () => new Proxy({}, { get: () => "i" }));
+vi.mock("lucide-react", () => ({
+  Activity: "i", AlertTriangle: "i", ArrowUpRight: "i", Battery: "i", Bluetooth: "i",
+  Brain: "i", ChevronRight: "i", Flame: "i", Heart: "i", Moon: "i", Wind: "i", Zap: "i",
+}));
 vi.mock("wouter", () => ({ Link: "a" }));
 
 import Dashboard from "../client/src/pages/Dashboard";
