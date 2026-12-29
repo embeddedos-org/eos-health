@@ -42,6 +42,15 @@ def section(msg):print(f"\n{BOLD}{'─'*60}\n  {msg}\n{'─'*60}{NC}")
 
 DB_PATH = Path("prototype/hardware-l3/database/calibration.db")
 
+# Serial device codes, as in bringup/eos_bringup.py (EOS-RNG-20260601-0001).
+# args.device[:3] gave "HEA" for every device.
+DEVICE_CODES = {
+    "health-key-ultra":  "KEY",
+    "health-band-neuro": "BND",
+    "health-ring":       "RNG",
+    "health-lab":        "LAB",
+}
+
 # ── Calibration Database ──────────────────────────────────────────────────────
 class CalibrationDB:
     def __init__(self, db_path: Path = DB_PATH):
@@ -663,7 +672,7 @@ async def async_main(args):
             fail(f"Serial {args.serial} not found in database")
         return
 
-    serial = args.serial or f"EOS-{args.device[:3].upper()}-{datetime.now().strftime('%Y%m%d')}-{args.unit:04d}"
+    serial = args.serial or f"EOS-{DEVICE_CODES[args.device]}-{datetime.now().strftime('%Y%m%d')}-{args.unit:04d}"
     result = await run_calibration(args.device, args.addr or "00:00:00:00:00:00",
                                     serial, args.full)
 
