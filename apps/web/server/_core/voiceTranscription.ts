@@ -209,7 +209,9 @@ function getFileExtension(mimeType: string): string {
     'audio/mp4': 'm4a',
   };
   
-  return mimeToExt[mimeType] || 'audio';
+  // Content-Type may carry parameters ("audio/webm;codecs=opus") or capitals.
+  const baseType = mimeType.split(';')[0].trim().toLowerCase();
+  return mimeToExt[baseType] || 'audio';
 }
 
 /**
