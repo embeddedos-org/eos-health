@@ -76,3 +76,6 @@ firmware/**/tests/test_*
 devices/**/firmware/tests/test_*
 !**/tests/test_*.c
 !**/tests/test_*.h
+
+# Package metadata that pip and setuptools generate
+*.egg-info/
