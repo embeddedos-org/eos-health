@@ -151,8 +151,11 @@ def check_file(filepath: Path) -> list[dict]:
             issues.append({"level": "WARN", "file": str(filepath.name), "line": 1,
                            "msg": "Header file missing include guard (#pragma once or #ifndef)"})
 
-    # 4. Check for common dangerous patterns
-    for i, line in enumerate(lines, 1):
+    # 4. Check for common dangerous patterns, in code only: a comment or
+    # string that names gets() is not a call. Stripping keeps one entry per
+    # physical line, so i and the look-ahead below still index `lines`.
+    code_lines = [strip_code_line(l) for l in strip_block_comments(text).splitlines()]
+    for i, line in enumerate(code_lines, 1):
         stripped = line.strip()
 
         # strcpy without bounds check
