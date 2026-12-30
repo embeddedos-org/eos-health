@@ -111,6 +111,43 @@ def test_unguarded_malloc_and_division_still_flagged():
     assert "NULL-001" in rules and "DIV-001" in rules, rules
 
 
+def test_multiline_block_comment_text_not_flagged():
+    """Text on a /* line, or a body line without a leading '* ', is comment.
+
+    Only same-line /* */ comments were removed, so these reached BUF-001 and
+    BUF-004, which are ERRORs and fail the L1 run.
+    """
+    issues = _issues_for("opening.c", """\
+        /* Never call strcpy(dst, src) here:
+         * it overflows.
+         */
+        /*
+           Do not use gets() or strcpy() either.
+        */
+        void f(void) {}
+    """)
+    assert issues == [], issues
+    assert sa.ERROR_COUNT == 0
+
+
+def test_call_after_multiline_comment_still_flagged_on_its_line():
+    issues = _issues_for("after.c", """\
+        /* copies a name
+           into dst */
+        void f(char *dst, const char *src) {
+            strcpy(dst, src);
+        }
+    """)
+    assert issues == [("BUF-001", 4)], issues
+
+
+def _issues_for(name, code):
+    _reset_globals()
+    with tempfile.TemporaryDirectory() as tmp:
+        sa.analyze_file(_write_c(tmp, name, code))
+    return [(i["rule"], i["line"]) for i in sa.ISSUES]
+
+
 if __name__ == "__main__":
     test_pointer_deref_line_not_skipped()
     print("test_pointer_deref_line_not_skipped PASSED")
@@ -122,4 +159,8 @@ if __name__ == "__main__":
     print("test_not_guard_counts_as_zero_check PASSED")
     test_unguarded_malloc_and_division_still_flagged()
     print("test_unguarded_malloc_and_division_still_flagged PASSED")
+    test_multiline_block_comment_text_not_flagged()
+    print("test_multiline_block_comment_text_not_flagged PASSED")
+    test_call_after_multiline_comment_still_flagged_on_its_line()
+    print("test_call_after_multiline_comment_still_flagged_on_its_line PASSED")
     print("All tests passed.")
