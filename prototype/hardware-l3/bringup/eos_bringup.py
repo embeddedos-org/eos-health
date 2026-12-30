@@ -506,22 +506,27 @@ def run_ppkii_profile(device_type: str, serial_number: str, duration_hours: int 
         print(f"  Measuring for {duration_hours} hours...")
         print(f"  Press Ctrl+C to stop early")
 
-        while time.time() < end_time:
-            read_data = ppk2.get_data()
-            if read_data != b'':
-                samples_raw, raw_digital = ppk2.get_samples(read_data)
-                samples.extend(samples_raw)
-                hour_sum += sum(samples_raw)
-                hour_count += len(samples_raw)
+        # "Press Ctrl+C to stop early": keep what was measured and go on
+        # to stop the PPKII, analyse, and save the CSV.
+        try:
+            while time.time() < end_time:
+                read_data = ppk2.get_data()
+                if read_data != b'':
+                    samples_raw, raw_digital = ppk2.get_samples(read_data)
+                    samples.extend(samples_raw)
+                    hour_sum += sum(samples_raw)
+                    hour_count += len(samples_raw)
 
-            elapsed = time.time() - start_time
-            hours_elapsed = int(elapsed // 3600)
-            if hours_elapsed > hours_reported:
-                avg_ua = hour_sum / hour_count if hour_count else 0
-                print(f"  {hours_elapsed}h: avg={avg_ua:.1f} µA")
-                hours_reported = hours_elapsed
-                hour_sum = 0.0
-                hour_count = 0
+                elapsed = time.time() - start_time
+                hours_elapsed = int(elapsed // 3600)
+                if hours_elapsed > hours_reported:
+                    avg_ua = hour_sum / hour_count if hour_count else 0
+                    print(f"  {hours_elapsed}h: avg={avg_ua:.1f} µA")
+                    hours_reported = hours_elapsed
+                    hour_sum = 0.0
+                    hour_count = 0
+        except KeyboardInterrupt:
+            print("  Stopped early by operator")
 
         ppk2.stop_measuring()
 
