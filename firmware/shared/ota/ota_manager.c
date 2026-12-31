@@ -135,6 +135,18 @@ int ota_write_chunk(uint32_t offset, const uint8_t *data,
     }
     ota_ctx.retry_count = 0;
 
+    /* bytes_received decides when the image is complete, so it must count
+     * each byte once. A chunk the app sent again (its acknowledgement was
+     * lost) is already in flash; after a gap, ask for the missing part. */
+    if (offset + len <= ota_ctx.bytes_received) {
+        return 0;
+    }
+    if (offset != ota_ctx.bytes_received) {
+        LOG_WRN("Chunk at offset %u, expected %u", offset, ota_ctx.bytes_received);
+        ble_notify_ota_retransmit(ota_ctx.bytes_received);
+        return -EAGAIN;
+    }
+
     /* Write to flash slot B */
     int rc = flash_area_write(ota_ctx.fa, offset, data, len);
     if (rc) {
