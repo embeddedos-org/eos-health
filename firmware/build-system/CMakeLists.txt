@@ -11,10 +11,13 @@ set_property(CACHE EOS_DEVICE PROPERTY STRINGS
     health-key-ultra health-band-neuro health-ring health-lab)
 
 # Firmware version
-set(EOS_FW_VERSION_MAJOR 1)
-set(EOS_FW_VERSION_MINOR 0)
-set(EOS_FW_VERSION_PATCH 0)
-set(EOS_FW_VERSION "${EOS_FW_VERSION_MAJOR}.${EOS_FW_VERSION_MINOR}.${EOS_FW_VERSION_PATCH}")
+set(EOS_FW_VERSION "1.0.0" CACHE STRING "Firmware version, MAJOR.MINOR.PATCH")
+if(NOT EOS_FW_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+    message(FATAL_ERROR "EOS_FW_VERSION must be MAJOR.MINOR.PATCH, got '${EOS_FW_VERSION}'")
+endif()
+set(EOS_FW_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(EOS_FW_VERSION_MINOR ${CMAKE_MATCH_2})
+set(EOS_FW_VERSION_PATCH ${CMAKE_MATCH_3})
 
 # Build type
 set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type")

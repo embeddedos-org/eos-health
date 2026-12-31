@@ -249,6 +249,7 @@ def build_firmware(device: str, tier: str, version: str) -> Path | None:
     cmake_args = [
         "cmake",
         str(FIRMWARE_ROOT / "build-system"),
+        f"-DEOS_FW_VERSION={version}",
         f"-DEOS_DEVICE={device}",
         f"-DCMAKE_BUILD_TYPE=Release",
         f"-DNRF5_SDK_PATH={os.environ.get('NRF5_SDK_PATH', '/opt/nrf5-sdk')}",
