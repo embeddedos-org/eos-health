@@ -87,19 +87,17 @@ class EosFactoryTest:
     async def find_device(self) -> Optional[str]:
         """Scan for device advertising in factory mode."""
         print(f"Scanning for {self.device_type} in factory mode...")
-        devices = await BleakScanner.discover(timeout=15.0)
-        for d in devices:
+        devices = await BleakScanner.discover(timeout=15.0, return_adv=True)
+        for d, adv in devices.values():
             if d.name and "EOS-FACTORY" in d.name:
-                print(f"Found: {d.name} ({d.address}) RSSI={d.rssi} dBm")
+                print(f"Found: {d.name} ({d.address}) RSSI={adv.rssi} dBm")
                 return d.address
         return None
 
     async def connect(self, address: str) -> bool:
-        """Connect and negotiate MTU."""
+        """Connect; bleak negotiates the MTU itself and FT-002 checks it."""
         self.client = BleakClient(address, timeout=15.0)
         await self.client.connect()
-        # Request MTU 247
-        await self.client.request_mtu(247)
         self.report.ble_address = address
         return self.client.is_connected
 
@@ -130,11 +128,11 @@ class EosFactoryTest:
 
     async def test_ble_advertising(self):
         """FT-001: BLE RSSI check."""
-        devices = await BleakScanner.discover(timeout=5.0)
-        for d in devices:
+        devices = await BleakScanner.discover(timeout=5.0, return_adv=True)
+        for d, adv in devices.values():
             if d.address == self.report.ble_address:
-                assert d.rssi > -70, f"RSSI too low: {d.rssi} dBm"
-                return f"{d.rssi} dBm"
+                assert adv.rssi > -70, f"RSSI too low: {adv.rssi} dBm"
+                return f"{adv.rssi} dBm"
         raise AssertionError("Device not found in scan")
 
     async def test_ble_connection(self):
