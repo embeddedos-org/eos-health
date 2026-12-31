@@ -65,7 +65,9 @@ class ECGResource:
         return self._c._get("/ecg", params)
 
     def waveform(self, recording_id: str, fmt="json"):
-        return self._c._get(f"/ecg/{recording_id}/waveform", {"format": fmt})
+        # csv and edf are not JSON, so those come back as the raw bytes.
+        return self._c._get(f"/ecg/{recording_id}/waveform", {"format": fmt},
+                            raw=fmt != "json")
 
 
 class BloodPressureResource:
@@ -211,13 +213,13 @@ class EosHealthClient:
             "Accept": "application/json",
         }
 
-    def _handle_response(self, response):
+    def _handle_response(self, response, raw=False):
         # Track rate limits
         self._rate_limit_remaining = response.headers.get("X-RateLimit-Remaining")
         self._rate_limit_reset = response.headers.get("X-RateLimit-Reset")
 
         if response.status_code == 200 or response.status_code == 201:
-            return response.json()
+            return response.content if raw else response.json()
         elif response.status_code == 204:
             return None
         elif response.status_code == 401:
@@ -236,13 +238,15 @@ class EosHealthClient:
                 raise EosHealthError(f"API error {response.status_code}")
             raise EosHealthError(f"API error {response.status_code}: {err.get('message', '')}")
 
-    def _get(self, path: str, params: dict):
+    def _get(self, path: str, params: dict, raw: bool = False):
         if not HAS_REQUESTS:
             raise ImportError("requests package required: pip install requests")
         url = self.base_url + path
-        resp = requests.get(url, headers=self._headers(), params=params,
+        headers = self._headers()
+        if raw: headers["Accept"] = "*/*"
+        resp = requests.get(url, headers=headers, params=params,
                            timeout=self.timeout)
-        return self._handle_response(resp)
+        return self._handle_response(resp, raw=raw)
 
     def _post(self, path: str, body: dict):
         if not HAS_REQUESTS:
