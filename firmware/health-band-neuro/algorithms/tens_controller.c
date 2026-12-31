@@ -115,7 +115,10 @@ void tens_run_session(const tens_command_t *cmd)
     /* Ramp up intensity */
     for (int step = 1; step <= TENS_RAMP_STEPS; step++) {
         tens.current_intensity = (uint8_t)((float)cmd->intensity_ma * step / TENS_RAMP_STEPS);
+        /* Both phases, as in the main loop: a one-sided ramp leaves net
+         * charge on the electrodes. */
         tens_pulse(tens.current_intensity, pulse_width_us, true);
+        tens_pulse(tens.current_intensity, pulse_width_us, false);
         k_sleep(K_MSEC(100));
     }
 
@@ -165,6 +168,7 @@ void tens_run_session(const tens_command_t *cmd)
         tens.current_intensity = (uint8_t)((float)cmd->intensity_ma * step / TENS_RAMP_STEPS);
         if (tens.current_intensity > 0) {
             tens_pulse(tens.current_intensity, pulse_width_us, true);
+            tens_pulse(tens.current_intensity, pulse_width_us, false);
         }
         k_sleep(K_MSEC(100));
     }
