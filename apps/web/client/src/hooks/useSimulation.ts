@@ -125,6 +125,9 @@ export function useSimulation() {
     connect();
     return () => {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+      // Detach first: onclose schedules a reconnect, which is only wanted when
+      // the connection drops, not when the component goes away.
+      if (wsRef.current) wsRef.current.onclose = null;
       wsRef.current?.close();
     };
   }, [connect]);
