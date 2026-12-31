@@ -93,17 +93,9 @@ static void algorithm_thread_fn(void *a, void *b, void *c)
     ecg_algorithm_init();
     spo2_algorithm_init();
 
-    const prov_calibration_t *cal = provisioning_get_calibration();
-    if (cal && is_ultra) {
-        bp_calibration_t bp_cal = {
-            .valid = true,
-            .a_s = 1.2e6f, .b_s = -100.0f, .c_s = 0.5f,
-            .a_d = 8.0e5f, .b_d = -60.0f,  .c_d = 0.3f,
-        };
-        bp_algorithm_init(&bp_cal);
-    } else {
-        bp_algorithm_init(NULL);
-    }
+    /* No per-user cuff calibration is stored yet: the provisioning record has
+     * no field for it. Use the population defaults, reported as uncalibrated. */
+    bp_algorithm_init(NULL);
 
     sensor_fusion_init();
 
