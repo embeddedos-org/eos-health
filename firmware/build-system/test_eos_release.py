@@ -130,6 +130,46 @@ class BinarySearchSkipsHeaderedImageTest(unittest.TestCase):
         self.assertEqual(header.call_args[0][0].name, "zephyr.bin")
 
 
+class PartialReleaseTest(unittest.TestCase):
+    """--all with some targets missing must not report success."""
+
+    def run_all_with_one_binary(self, tmp):
+        (Path(tmp) / "health-ring" / "base").mkdir(parents=True)
+        (Path(tmp) / "health-ring" / "base" / "zephyr.bin").write_bytes(b"\xAA" * 16)
+        argv = ["eos_release.py", "--all", "--version", "1.0.0", "--no-build"]
+        out = io.StringIO()
+        with unittest.mock.patch.object(eos_release, "BUILD_DIR", Path(tmp)), \
+             unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp) / "release"), \
+             unittest.mock.patch.object(eos_release, "load_or_generate_signing_key", return_value=None), \
+             unittest.mock.patch.object(sys, "argv", argv), \
+             contextlib.redirect_stdout(out), \
+             self.assertRaises(SystemExit) as exit_info:
+            eos_release.main()
+        return exit_info.exception.code, out.getvalue()
+
+    def test_skipped_targets_exit_non_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out = self.run_all_with_one_binary(tmp)
+            notes = Path(tmp) / "release" / "1.0.0" / "RELEASE_NOTES.md"
+            self.assertTrue(notes.exists(), "the package that was built still gets notes")
+        self.assertEqual(code, 1)
+        self.assertIn("[ERROR] 5 target(s) produced no package", out)
+        self.assertIn("health-key-ultra/default", out)
+
+    def test_every_target_built_exits_zero(self):
+        argv = ["eos_release.py", "--device", "health-ring", "--tier", "base",
+                "--version", "1.0.0", "--no-build"]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "health-ring" / "base").mkdir(parents=True)
+            (Path(tmp) / "health-ring" / "base" / "zephyr.bin").write_bytes(b"\xAA" * 16)
+            with unittest.mock.patch.object(eos_release, "BUILD_DIR", Path(tmp)), \
+                 unittest.mock.patch.object(eos_release, "RELEASE_DIR", Path(tmp) / "release"), \
+                 unittest.mock.patch.object(eos_release, "load_or_generate_signing_key", return_value=None), \
+                 unittest.mock.patch.object(sys, "argv", argv), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                eos_release.main()  # returns normally: no SystemExit
+
+
 class ReleaseNotesTest(unittest.TestCase):
     def test_notes_written_as_utf8(self):
         # The notes contain SpO₂; on a non-UTF-8 locale (cp1252 on Windows) a
