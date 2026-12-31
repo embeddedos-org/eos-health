@@ -6,7 +6,9 @@
 
 ## Overview
 
-This document provides the complete step-by-step production flashing and factory test procedure for all four EoS Health devices. Every step includes the exact expected terminal output, error codes, recovery procedures, and pass/fail criteria. A trained technician can flash and test one unit in under 6 minutes.
+This document provides the complete step-by-step production flashing and factory test procedure for all four EoS Health devices. It includes recovery procedures and pass/fail criteria. A trained technician can flash and test one unit in under 6 minutes.
+
+> **Status:** the commands below match the scripts in this repository. The terminal output, the `FLASH_E…`, `BOOT_E…`, `CAL_E…`, `TEST_E…` and `PROV_E…` codes and the timings describe the intended production tool; no script prints them today, and no device has been flashed or tested with this procedure.
 
 ---
 
@@ -92,11 +94,13 @@ J-Link>
 ### 3a. Run the Automated Flash Script
 
 ```bash
-$ cd /path/to/eos-health/firmware/build-system
-$ ./flash_all_devices.sh --device health-ring --unit-serial EOS-RING-2026-000001
+$ cd /path/to/eos-health/prototype/bring-up/jlink
+$ ./flash_all_devices.sh health-ring /path/to/health-ring-v1.1.0.hex EOS-RING-2026-000001
 ```
 
-**Expected output (HEALTH-RING example):**
+The script erases the chip, flashes the SoftDevice, bootloader and application, writes the device type and serial to UICR, and resets the device. If the SoftDevice or bootloader hex is missing it warns and continues. It does **not** write provisioning data, derive a BLE address, enable APPROTECT or create a label, so steps 04–07 below are not done by any tool yet.
+
+**Intended output (HEALTH-RING example):**
 ```
 ═══════════════════════════════════════════════════
   EoS Health Production Flash Tool v1.0
@@ -151,7 +155,7 @@ $ ./flash_all_devices.sh --device health-ring --unit-serial EOS-RING-2026-000001
 
 | Error Code | Message | Cause | Recovery |
 |---|---|---|---|
-| `FLASH_E001` | Erase timeout | Flash write protection active | Full chip erase with `--recover` flag |
+| `FLASH_E001` | Erase timeout | Flash write protection active | Full chip erase with `nrfjprog --recover` |
 | `FLASH_E002` | CRC mismatch after flash | Corrupted firmware file | Re-download firmware from release server |
 | `FLASH_E003` | NVM write failed | NVM page worn out | Replace PCB |
 | `FLASH_E004` | Invalid serial format | Wrong serial number entered | Verify serial against production manifest |
@@ -214,7 +218,7 @@ Run the per-unit calibration tool. This step requires the calibration jig with r
 $ python3 prototype/hardware-l3/calibration/factory_calibration.py \
     --device health-ring \
     --serial EOS-RING-2026-000001 \
-    --ble-mac C4:A5:3B:00:00:01
+    --addr C4:A5:3B:00:00:01
 ```
 
 **Expected output:**
@@ -262,13 +266,14 @@ Status: ✅ PASS
 ## Step 6 — Automated Factory Test Suite
 
 ```bash
-$ python3 prototype/test-runner/run_l3_verification.py \
-    --device health-ring \
-    --mac C4:A5:3B:00:00:01 \
+$ python3 firmware/shared/factory-test/eos_factory_test.py \
+    --device health-ring-ultra \
     --serial EOS-RING-2026-000001
 ```
 
-**Expected output (abbreviated):**
+This tool needs `pip install bleak`. It finds the unit by BLE scan, so it takes no address. Use `health-ring-base` for the base tier. It runs 10 tests on a HEALTH-RING, not the 15 shown below. (`prototype/test-runner/run_l3_verification.py` is the simulation runner and does not test a unit.)
+
+**Intended output (abbreviated):**
 ```
 ═══════════════════════════════════════════════════
   EoS Health Factory Test Suite v1.0
@@ -315,31 +320,25 @@ $ python3 prototype/test-runner/run_l3_verification.py \
 ### 7a. Print QR Label
 
 ```bash
-$ python3 prototype/hardware-l3/calibration/factory_calibration.py --print-label \
+$ python3 prototype/hardware-l3/calibration/factory_calibration.py --label \
+    --device health-ring \
     --serial EOS-RING-2026-000001
 ```
 
 Label contains:
 - Serial number (human readable + QR code)
-- BLE MAC address
+- Device type
 - Firmware version
-- Calibration date
-- Batch number
+- Manufacture date
+
+It does not include the BLE MAC address or batch number.
 
 ### 7b. Record in Production Database
 
-```bash
-$ python3 prototype/hardware-l3/calibration/factory_calibration.py --register \
-    --serial EOS-RING-2026-000001 \
-    --batch 2026-06-001 \
-    --technician TECH-001 \
-    --result PASS
-```
+The calibration run in Step 5 already records the unit and its result in the local production database. There is no separate register command, and batch and technician are not stored. Check the entry with:
 
-**Expected:**
-```
-Unit EOS-RING-2026-000001 registered in production database.
-Status: PASS | Batch: 2026-06-001 | Technician: TECH-001
+```bash
+$ python3 prototype/hardware-l3/calibration/factory_calibration.py --report
 ```
 
 ---
