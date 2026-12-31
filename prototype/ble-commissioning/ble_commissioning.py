@@ -396,10 +396,12 @@ async def main_async():
         print("⚠️  bleak not installed. Running in documentation mode.")
         print("   Install: pip install bleak")
         print_vna_tuning_guide()
-        return
+        # A requested device check that could not run is not a pass.
+        return not {"validate", "stability", "all"} & set(sys.argv[1:2])
 
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     addr = sys.argv[2] if len(sys.argv) > 2 else None
+    passed = True
 
     if cmd == "scan":
         devices = await scan_for_eos_devices(timeout=10.0)
@@ -416,19 +418,23 @@ async def main_async():
         with open(report_path, 'w') as f:
             json.dump(results, f, indent=2)
         print(f"  Report: {report_path}")
+        passed = results["passed"]
 
     elif cmd == "stability" and addr:
         duration = int(sys.argv[3]) if len(sys.argv) > 3 else 60
         results = await test_connection_stability(addr, duration)
+        passed = results["passed"]
 
     elif cmd == "vna":
         print_vna_tuning_guide()
 
     elif cmd == "all":
         devices = await scan_for_eos_devices(timeout=10.0)
+        passed = bool(devices)
         for device in devices:
             results = await validate_gatt_profile(device["address"])
             print(f"\n  {device['name']}: {'✅ PASS' if results['passed'] else '❌ FAIL'}")
+            passed = passed and results["passed"]
 
     else:
         print(f"""
@@ -442,8 +448,10 @@ Usage:
   python3 ble_commissioning.py all               Scan + validate all
 """)
 
+    return passed
+
 def main():
-    asyncio.run(main_async())
+    sys.exit(0 if asyncio.run(main_async()) else 1)
 
 if __name__ == "__main__":
     main()
