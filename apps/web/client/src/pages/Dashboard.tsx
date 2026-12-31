@@ -7,11 +7,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 
 /* ── Radial Recovery Ring ── */
-function RecoveryRing({ score }: { score: number }) {
+function RecoveryRing({ score: reading }: { score: number | null }) {
+  const score = reading ?? 0;
   const size = 200, sw = 10, r = (size - sw * 2) / 2;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - Math.min(score / 100, 1));
-  const label = score >= 85 ? "Excellent" : score >= 70 ? "Optimal" : score >= 50 ? "Moderate" : "Low";
+  const label = reading === null ? "No data" : score >= 85 ? "Excellent" : score >= 70 ? "Optimal" : score >= 50 ? "Moderate" : "Low";
   const color = score >= 85 ? "#00E5CC" : score >= 70 ? "#7C3AED" : score >= 50 ? "#F59E0B" : "#FF6B6B";
   return (
     <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
@@ -30,7 +31,7 @@ function RecoveryRing({ score }: { score: number }) {
           style={{ transition: "stroke-dashoffset 1.4s cubic-bezier(0.23,1,0.32,1)", filter: `drop-shadow(0 0 8px ${color}88)` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-display font-bold text-white" style={{ fontSize: "3rem", lineHeight: 1 }}>{score}</span>
+        <span className="font-display font-bold text-white" style={{ fontSize: "3rem", lineHeight: 1 }}>{reading ?? "—"}</span>
         <span className="text-xs font-semibold uppercase tracking-widest mt-1" style={{ color }}>{label}</span>
       </div>
     </div>
@@ -117,8 +118,8 @@ export default function Dashboard() {
   const sim = useSimulation();
   const h = sim.health;
 
-  const [hrSpark, setHrSpark] = useState<number[]>(() => Array.from({length:20}, () => 65 + Math.random()*10));
-  const [spo2Spark, setSpo2Spark] = useState<number[]>(() => Array.from({length:20}, () => 97 + Math.random()*2));
+  const [hrSpark, setHrSpark] = useState<number[]>([]);
+  const [spo2Spark, setSpo2Spark] = useState<number[]>([]);
   const [ecgBuf, setEcgBuf] = useState<number[]>([]);
   const prevTs = useRef(0);
 
@@ -141,9 +142,9 @@ export default function Dashboard() {
     return () => ws.close();
   }, []);
 
-  const recovery = h?.sleepScore ?? 87;
-  const sleepH = Math.floor((h?.sleepScore ?? 82) * 0.07);
-  const sleepM = Math.round(((h?.sleepScore ?? 82) * 0.07 - sleepH) * 60);
+  const recovery = h?.sleepScore ?? null;
+  const sleepH = Math.floor((h?.sleepScore ?? 0) * 0.07);
+  const sleepM = Math.round(((h?.sleepScore ?? 0) * 0.07 - sleepH) * 60);
 
   return (
 
@@ -172,7 +173,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl"
               style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
               <Battery size={12} style={{ color: "rgba(255,255,255,0.4)" }} />
-              <span className="text-xs font-mono-data" style={{ color: "rgba(255,255,255,0.45)" }}>{h?.battery ?? 82}%</span>
+              <span className="text-xs font-mono-data" style={{ color: "rgba(255,255,255,0.45)" }}>{h?.battery ?? "—"}%</span>
             </div>
             <Link href="/app/devices"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
@@ -191,9 +192,9 @@ export default function Dashboard() {
             <RecoveryRing score={recovery} />
             <div className="flex items-center gap-5 w-full justify-center">
               {[
-                { label: "HRV", value: `${h ? Math.round(h.heartRate * 0.42) : 65}ms` },
-                { label: "Strain", value: h ? (h.stressLevel * 0.21).toFixed(1) : "14.9" },
-                { label: "Temp", value: `${h ? (36.4 + h.stressLevel * 0.02).toFixed(1) : "36.2"}°` },
+                { label: "HRV", value: `${h ? Math.round(h.heartRate * 0.42) : "—"}ms` },
+                { label: "Strain", value: h ? (h.stressLevel * 0.21).toFixed(1) : "—" },
+                { label: "Temp", value: `${h ? (36.4 + h.stressLevel * 0.02).toFixed(1) : "—"}°` },
               ].map((s, i) => (
                 <div key={s.label} className="flex items-center gap-5">
                   {i > 0 && <div className="h-5 w-px" style={{ background: "rgba(255,255,255,0.07)" }} />}
@@ -211,13 +212,13 @@ export default function Dashboard() {
 
             {/* 4 metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <MetricCard icon={Heart} label="HR" value={h?.heartRate ?? 68} unit="bpm"
+              <MetricCard icon={Heart} label="HR" value={h?.heartRate ?? "—"} unit="bpm"
                 sub="Resting" color="#FF6B6B" spark={hrSpark} trend="up" />
-              <MetricCard icon={Wind} label="SpO₂" value={h ? h.spo2.toFixed(1) : "98.0"} unit="%"
+              <MetricCard icon={Wind} label="SpO₂" value={h ? h.spo2.toFixed(1) : "—"} unit="%"
                 sub="Optimal" color="#00E5CC" spark={spo2Spark} />
-              <MetricCard icon={Activity} label="Steps" value={(h?.steps ?? 8420).toLocaleString()}
+              <MetricCard icon={Activity} label="Steps" value={h?.steps.toLocaleString() ?? "—"}
                 sub="Goal: 10k" color="#7C3AED" trend="up" />
-              <MetricCard icon={Flame} label="Calories" value={(h ? Math.round(h.steps * 0.04) : 2341).toLocaleString()}
+              <MetricCard icon={Flame} label="Calories" value={h ? Math.round(h.steps * 0.04).toLocaleString() : "—"}
                 unit="kcal" sub="Active" color="#F59E0B" trend="up" />
             </div>
 
@@ -249,11 +250,11 @@ export default function Dashboard() {
                     <Moon size={13} style={{ color: "#7C3AED" }} />
                     <span className="text-sm font-semibold text-white">Sleep</span>
                   </div>
-                  <span className="font-display font-bold text-xl" style={{ color: "#7C3AED" }}>{h?.sleepScore ?? 92}</span>
+                  <span className="font-display font-bold text-xl" style={{ color: "#7C3AED" }}>{h?.sleepScore ?? "—"}</span>
                 </div>
                 <div className="space-y-2.5">
                   {[
-                    { label: "Total", value: `${sleepH}h ${sleepM}m`, pct: 78 },
+                    { label: "Total", value: h ? `${sleepH}h ${sleepM}m` : "—", pct: 78 },
                     { label: "Deep", value: "2h 15m", pct: 28 },
                     { label: "REM", value: "1h 50m", pct: 23 },
                   ].map((s) => (
@@ -281,7 +282,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-end gap-2 mb-3">
                   <span className="font-display font-bold text-white" style={{ fontSize: "2.5rem", lineHeight: 1 }}>
-                    {(h?.bac ?? 0).toFixed(3)}
+                    {h?.bac.toFixed(3) ?? "—"}
                   </span>
                   <span className="text-sm mb-1" style={{ color: "rgba(255,255,255,0.4)" }}>BAC %</span>
                 </div>
