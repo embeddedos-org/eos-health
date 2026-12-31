@@ -20,6 +20,8 @@
 #include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/crypto/crypto.h>
+#include <zephyr/sys/reboot.h>
+#include <tinycrypt/sha256.h>
 #include <zephyr/logging/log.h>
 #include "ota_manager.h"
 #include "../power/power_manager.h"
@@ -35,18 +37,7 @@ LOG_MODULE_REGISTER(ota_manager, LOG_LEVEL_INF);
 #define OTA_SIGNATURE_LEN         64U   /* Ed25519 */
 #define OTA_SHA256_LEN            32U
 
-/* ── State machine ─────────────────────────────────────────── */
-typedef enum {
-    OTA_STATE_IDLE = 0,
-    OTA_STATE_INIT,
-    OTA_STATE_RECEIVING,
-    OTA_STATE_VERIFYING,
-    OTA_STATE_APPLYING,
-    OTA_STATE_COMPLETE,
-    OTA_STATE_ERROR,
-    OTA_STATE_ROLLBACK,
-} ota_state_t;
-
+/* ── State machine (ota_state_t is in ota_manager.h) ───────── */
 static struct {
     ota_state_t     state;
     uint32_t        image_size;

@@ -73,6 +73,7 @@ static struct {
 } ble_ctx;
 
 static struct k_work_delayable reconnect_work;
+static void ble_schedule_reconnect(void);
 
 /* ── Advertising data ───────────────────────────────────────── */
 static const struct bt_data ad[] = {
