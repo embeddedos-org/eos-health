@@ -296,8 +296,18 @@ bool ecg_detect_r_peak(const int32_t *samples, size_t n, uint32_t *r_idx)
 {
     if (!samples || !r_idx || n < 32) return false;
 
+    /* Remove the DC level first. An electrode offset is far larger than the
+     * QRS; the filters start from zero state, so it reached them as a step
+     * whose response set the initial threshold above every real beat. It also
+     * dominated the |sample| comparison below. */
+    int64_t sum = 0;
+    for (size_t i = 0; i < n; i++) sum += samples[i];
+    int32_t baseline = (int32_t)(sum / (int64_t)n);
+    int32_t ac[n];
+    for (size_t i = 0; i < n; i++) ac[i] = samples[i] - baseline;
+
     uint32_t peaks[64];
-    size_t count = detect_r_peaks(samples, n, peaks, 64);
+    size_t count = detect_r_peaks(ac, n, peaks, 64);
     if (count == 0) return false;
 
     /* Return the largest-deflection beat, reported at the R wave itself.
@@ -330,7 +340,7 @@ bool ecg_detect_r_peak(const int32_t *samples, size_t n, uint32_t *r_idx)
         uint32_t arg = hi;
         int64_t  mag = -1;
         for (uint32_t j = lo; j <= hi; j++) {
-            int64_t m = llabs((int64_t)samples[j]);
+            int64_t m = llabs((int64_t)ac[j]);
             if (m > mag) { mag = m; arg = j; }
         }
         if (mag > best_mag) {
