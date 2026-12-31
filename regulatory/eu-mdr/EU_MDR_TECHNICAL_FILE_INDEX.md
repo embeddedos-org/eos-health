@@ -81,7 +81,7 @@
 | Document | File | Status |
 |----------|------|--------|
 | PMS plan | `regulatory/capa/CAPA_AND_QMS_PROCEDURES.md §4` | ✅ Complete |
-| PSUR template | `regulatory/eu-mdr/PSUR_TEMPLATE.md` | ✅ Complete (this release) |
+| PSUR template | `regulatory/eu-mdr/PSUR_TEMPLATE.md` | 📋 Not written yet |
 | Vigilance procedures | `regulatory/capa/CAPA_AND_QMS_PROCEDURES.md §5` | ✅ Complete |
 
 ---
