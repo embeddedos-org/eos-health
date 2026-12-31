@@ -54,8 +54,8 @@ async def ble_health_check(address: str, label: str) -> dict:
             except Exception:
                 pass
     except ImportError:
-        result["connected"] = True  # Manual confirmation
-        result["note"] = "bleak not installed — manual BLE check required"
+        # Nothing was checked, so the device is not known to have survived.
+        result["error"] = "bleak not installed — no BLE check was made"
     except Exception as e:
         result["error"] = str(e)
     return result
