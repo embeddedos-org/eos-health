@@ -30,7 +30,7 @@ function AppRoutes() {
       <Route path="/compare" component={Compare} />
 
       {/* Authenticated app shell */}
-      <Route path="/app">
+      <Route path="/app/*?">
         {() => (
           <AppLayout>
             <Switch>
