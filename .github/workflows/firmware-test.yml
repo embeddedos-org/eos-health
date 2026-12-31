@@ -157,6 +157,9 @@ jobs:
             verification prototype clinical/analysis \
             api/sdks/python/tests firmware/build-system
 
+      - name: Run the desktop app and HEALTH-KEY companion suites
+        run: python3 -m pytest -q apps/desktop-app apps/web/healthkey
+
   # ── Web app unit tests ───────────────────────────────────────────────────
   # Vitest suites under apps/web/server. pnpm is taken from the packageManager
   # field in apps/web/package.json through corepack.
