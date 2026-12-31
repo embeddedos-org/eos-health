@@ -30,6 +30,7 @@
 
 /* ── Pan-Tompkins filter states ─────────────────────────────── */
 #define ECG_FS          512     /* Sample rate Hz */
+#define ECG_STALE_S     10      /* No QRS for this long: no current reading */
 #define ECG_HP_ALPHA    0.9975f /* High-pass: fc ≈ 0.5 Hz */
 #define ECG_LP_TAPS     13
 #define ECG_DERIV_TAPS  5
@@ -185,6 +186,18 @@ void ecg_process_sample(int16_t raw_uv)
 /* ── Compute HR, HRV, AFib ──────────────────────────────────── */
 static void ecg_compute_results(void)
 {
+    /* Electrodes off or no signal: drop the old rhythm instead of repeating
+     * it. Zero means "no reading", as before the first two RR intervals. */
+    if (ecg.sample_count - ecg.last_qrs_sample > ECG_STALE_S * ECG_FS) {
+        ecg.rr_count = 0;
+        ecg.result.heart_rate = 0;
+        ecg.result.hrv_rmssd  = 0;
+        ecg.result.hrv_sdnn   = 0;
+        ecg.result.hrv_pnn50  = 0;
+        ecg.result.afib_flag  = 0;
+        return;
+    }
+
     if (ecg.rr_count < 2) return;
 
     uint8_t n = ecg.rr_count;
