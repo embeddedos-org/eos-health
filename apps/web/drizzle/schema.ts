@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   float,
   int,
@@ -111,7 +112,8 @@ export const vaultFiles = mysqlTable("vault_files", {
   deviceId: int("deviceId").notNull(),
   fileName: varchar("fileName", { length: 256 }).notNull(),
   fileType: mysqlEnum("fileType", ["ECG", "BreathTest", "HealthLog", "sEMG", "Other"]).default("Other"),
-  fileSizeBytes: int("fileSizeBytes"),
+  // bigint: int stops at 2 GiB.
+  fileSizeBytes: bigint("fileSizeBytes", { mode: "number" }),
   storageKey: text("storageKey"),
   storageUrl: text("storageUrl"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

@@ -1,0 +1,1 @@
+ALTER TABLE `vault_files` MODIFY COLUMN `fileSizeBytes` bigint;
