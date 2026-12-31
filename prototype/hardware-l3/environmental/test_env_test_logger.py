@@ -33,6 +33,7 @@ class CyclesArgumentTest(unittest.TestCase):
         patches = (
             mock.patch.object(env_test_logger, "LOG_DIR", self.log_dir),
             mock.patch.object(env_test_logger, "ble_health_check", fake_ble_health_check),
+            mock.patch("builtins.input", return_value="y"),
         )
         for patch in patches:
             patch.start()
