@@ -151,17 +151,17 @@ export interface BiomarkerResponse {
 }
 
 export interface SleepStages {
-  awakeMins: number;
-  lightMins: number;
-  deepMins: number;
-  remMins: number;
+  awakeMin: number;
+  lightMin: number;
+  deepMin: number;
+  remMin: number;
 }
 
 export interface SleepSession {
   date: string;
   bedtime: string;
   wakeTime: string;
-  totalSleepMins: number;
+  totalSleepMin: number;
   efficiencyPct: number;
   stages: SleepStages;
   avgHr: number;
@@ -178,7 +178,7 @@ export interface ActivityDay {
   date: string;
   steps: number;
   caloriesKcal: number;
-  activeMins: number;
+  activeMin: number;
   distanceKm: number;
   vo2max?: number;
 }

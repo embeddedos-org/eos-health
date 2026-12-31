@@ -118,7 +118,7 @@ export class EosHealthClient {
   }
 
   private async _handleResponse<T>(resp: Response): Promise<T> {
-    if (resp.ok) return resp.json() as Promise<T>;
+    if (resp.ok) return toCamelKeys(await resp.json()) as T;
     const body = await resp.json().catch(() => ({})) as Record<string, unknown>;
     if (resp.status === 401) throw new AuthenticationError('Invalid or expired access token');
     if (resp.status === 429) throw new RateLimitError('Rate limit exceeded');
@@ -239,4 +239,14 @@ class WebhooksResource {
     return this.c._post<Webhook>('/webhooks', { url, events });
   }
   delete(webhookId: string) { return this.c._delete(`/webhooks/${webhookId}`); }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The API answers in snake_case; the types in ./types are camelCase. */
+function toCamelKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toCamelKeys);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) =>
+    [k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()), toCamelKeys(v)]));
 }
