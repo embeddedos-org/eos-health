@@ -28,12 +28,12 @@
  *   [0x01E] _pad (2B)
  *   [0x020] ota_public_key (32B) — Ed25519
  *   [0x040] device_private_key (32B) — Ed25519 (for device attestation)
- *   [0x060] calibration (64B) — sensor-specific
- *   [0x0A0] production_test_result (4B)
- *   [0x0A4] provisioned_at_unix (4B)
- *   [0x0A8] provisioner_id (8B)
- *   [0x0B0] crc32 (4B) — over all above
- *   [0x0B4] _pad to 4KB
+ *   [0x060] calibration (60B) — sensor-specific
+ *   [0x09C] production_test_result (4B)
+ *   [0x0A0] provisioned_at_unix (4B)
+ *   [0x0A4] provisioner_id (8B)
+ *   [0x0AC] crc32 (4B) — over all above
+ *   [0x0B0] _pad to 4KB
  */
 
 #include <zephyr/kernel.h>
@@ -41,6 +41,7 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/logging/log.h>
+#include <stddef.h>
 #include "provisioning.h"
 
 LOG_MODULE_REGISTER(provisioning, LOG_LEVEL_INF);
@@ -50,7 +51,13 @@ LOG_MODULE_REGISTER(provisioning, LOG_LEVEL_INF);
  * EoS Custom Service UUIDs in shared/ble-stack/ble_manager.c, which are
  * 0xEA500001..0xEA500008. 0001 is the provisioning record version. */
 #define PROV_MAGIC          0xEA500001U
-#define PROV_DATA_SIZE      0xB4U  /* 180 bytes of provisioning data */
+/* The CRC covers every byte before the crc32 field. It was a hand-written
+ * 0xB4 - 4 = 176, but the record is 176 bytes including the CRC, so the
+ * checksum covered its own field: write stored a CRC of the old field value,
+ * load recomputed it over the new one, and no record ever verified. */
+#define PROV_CRC_LEN        offsetof(prov_data_t, crc32)
+_Static_assert(offsetof(prov_data_t, crc32) + sizeof(uint32_t) == sizeof(prov_data_t),
+               "crc32 must be the last field of prov_data_t");
 
 static prov_data_t prov_cache;
 static bool prov_loaded = false;
@@ -76,8 +83,7 @@ int provisioning_load(void)
     }
 
     /* Verify CRC32 */
-    uint32_t calc_crc = crc32_ieee((const uint8_t *)&prov_cache,
-                                    PROV_DATA_SIZE - 4); /* exclude CRC field */
+    uint32_t calc_crc = crc32_ieee((const uint8_t *)&prov_cache, PROV_CRC_LEN);
     if (calc_crc != prov_cache.crc32) {
         LOG_ERR("Provisioning CRC mismatch: calc=0x%08X stored=0x%08X",
                 calc_crc, prov_cache.crc32);
@@ -97,7 +103,7 @@ int provisioning_write(const prov_data_t *data)
     /* Compute CRC */
     prov_data_t d = *data;
     d.magic = PROV_MAGIC;
-    d.crc32 = crc32_ieee((const uint8_t *)&d, PROV_DATA_SIZE - 4);
+    d.crc32 = crc32_ieee((const uint8_t *)&d, PROV_CRC_LEN);
 
     const struct flash_area *fa;
     int rc = flash_area_open(PROV_PARTITION_ID, &fa);
