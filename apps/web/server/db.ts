@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
@@ -26,6 +27,18 @@ export async function getDb() {
     }
   }
   return _db;
+}
+
+/**
+ * Fail when an update or delete matched no row: the id does not exist, or it
+ * belongs to another user. mysql2 sets FOUND_ROWS, so affectedRows counts
+ * matched rows and an update that changes nothing still passes.
+ */
+function requireMatch<T extends readonly [{ affectedRows: number }, ...unknown[]]>(result: T, what: string): T {
+  if (result[0].affectedRows === 0) {
+    throw new TRPCError({ code: "NOT_FOUND", message: `${what} not found` });
+  }
+  return result;
 }
 
 /* ─── Users ─────────────────────────────────────────────────────────────── */
@@ -75,13 +88,13 @@ export async function createDevice(data: typeof devices.$inferInsert) {
 export async function updateDevice(id: number, userId: number, data: Partial<typeof devices.$inferInsert>) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  return db.update(devices).set(data).where(and(eq(devices.id, id), eq(devices.userId, userId)));
+  return requireMatch(await db.update(devices).set(data).where(and(eq(devices.id, id), eq(devices.userId, userId))), "Device");
 }
 
 export async function deleteDevice(id: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  return db.delete(devices).where(and(eq(devices.id, id), eq(devices.userId, userId)));
+  return requireMatch(await db.delete(devices).where(and(eq(devices.id, id), eq(devices.userId, userId))), "Device");
 }
 
 export async function getDeviceById(id: number, userId: number) {
@@ -162,13 +175,13 @@ export async function getSemgGestures(userId: number, deviceId: number) {
 export async function updateSemgGesture(id: number, userId: number, data: Partial<typeof semgGestures.$inferInsert>) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  return db.update(semgGestures).set(data).where(and(eq(semgGestures.id, id), eq(semgGestures.userId, userId)));
+  return requireMatch(await db.update(semgGestures).set(data).where(and(eq(semgGestures.id, id), eq(semgGestures.userId, userId))), "Gesture");
 }
 
 export async function deleteSemgGesture(id: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  return db.delete(semgGestures).where(and(eq(semgGestures.id, id), eq(semgGestures.userId, userId)));
+  return requireMatch(await db.delete(semgGestures).where(and(eq(semgGestures.id, id), eq(semgGestures.userId, userId))), "Gesture");
 }
 
 /* ─── Vault Files ───────────────────────────────────────────────────────── */
@@ -190,7 +203,7 @@ export async function getVaultFiles(userId: number, deviceId?: number) {
 export async function deleteVaultFile(id: number, userId: number) {
   const db = await getDb();
   if (!db) throw new Error("DB unavailable");
-  return db.delete(vaultFiles).where(and(eq(vaultFiles.id, id), eq(vaultFiles.userId, userId)));
+  return requireMatch(await db.delete(vaultFiles).where(and(eq(vaultFiles.id, id), eq(vaultFiles.userId, userId))), "File");
 }
 
 /* ─── Firmware ──────────────────────────────────────────────────────────── */
