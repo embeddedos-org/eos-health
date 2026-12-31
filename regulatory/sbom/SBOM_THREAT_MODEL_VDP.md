@@ -48,14 +48,15 @@ Per FDA's 2023 Cybersecurity Guidance for Medical Devices, EoS Health provides a
 | Component | Version | License | CVE Status |
 |---|---|---|---|
 | Node.js | 20.11.0 LTS | MIT | No known CVEs |
-| Express | 4.18.2 | MIT | No known CVEs |
-| tRPC | 11.0.0 | MIT | No known CVEs |
-| Drizzle ORM | 0.29.0 | Apache 2.0 | No known CVEs |
-| jsonwebtoken | 9.0.2 | MIT | No known CVEs |
-| bcrypt | 5.1.1 | MIT | No known CVEs |
-| helmet | 7.1.0 | MIT | No known CVEs |
-| cors | 2.8.5 | MIT | No known CVEs |
-| zod | 3.22.4 | MIT | No known CVEs |
+| Express | 4.21.2 | MIT | Not scanned |
+| tRPC | 11.6.0 | MIT | Not scanned |
+| Drizzle ORM | 0.44.6 | Apache 2.0 | Not scanned |
+| jose | 6.1.0 | MIT | Not scanned |
+| mysql2 | 3.15.1 | MIT | Not scanned |
+| ws | 8.21.0 | MIT | Not scanned |
+| zod | 4.1.12 | MIT | Not scanned |
+
+These are the direct server dependencies resolved in `apps/web/pnpm-lock.yaml`, not a full transitive list. The web server does not use `jsonwebtoken`, `bcrypt`, `helmet` or `cors`; session tokens are signed with `jose`.
 
 ### 1.5 SBOM Maintenance Process
 
