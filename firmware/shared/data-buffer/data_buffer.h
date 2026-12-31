@@ -43,7 +43,8 @@ typedef struct __attribute__((packed)) {
 
 /**
  * @brief Callback for sync — called once per record.
- * @return 0 on success, -EAGAIN if BLE congested (pause sync)
+ * @return 0 on success, -EAGAIN if BLE congested. Any non-zero value stops
+ *         the sync with this record and the later ones still buffered.
  */
 typedef int (*data_buffer_sync_cb_t)(sensor_type_t type, uint8_t flags,
                                       const uint8_t *data, uint16_t len,

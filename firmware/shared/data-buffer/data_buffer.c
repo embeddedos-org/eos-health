@@ -168,6 +168,7 @@ int data_buffer_sync_start(data_buffer_sync_cb_t cb)
 
     uint32_t off = buf_state.read_offset;
     uint32_t synced = 0;
+    uint32_t synced_bytes = 0;
 
     while (synced < buf_state.record_count) {
         /* Read record header */
@@ -194,17 +195,22 @@ int data_buffer_sync_start(data_buffer_sync_cb_t cb)
             /* Send to mobile app via callback (BLE GATT Indication) */
             int rc = cb((sensor_type_t)hdr[0], hdr[1], record_data, data_len,
                         *(uint32_t *)&hdr[4]);
-            if (rc == -EAGAIN) {
-                /* BLE congested — pause sync, resume on next connection */
-                buf_state.read_offset = off;
+            if (rc != 0) {
+                /* Not delivered (-EAGAIN: BLE congested) — keep this record
+                 * and the rest, resume here on the next connection. The
+                 * records before it are gone from the buffer. */
+                buf_state.read_offset   = off;
+                buf_state.record_count -= synced;
+                buf_state.bytes_used   -= synced_bytes;
                 data_buffer_save_header();
-                return -EAGAIN;
+                return rc;
             }
         }
 
         off += total;
         if (off >= DATA_BUF_SIZE) off = DATA_BUF_HEADER_SIZE;
         synced++;
+        synced_bytes += total;
     }
 
     /* All synced — clear buffer */
