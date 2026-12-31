@@ -385,7 +385,8 @@ def test_hba1c_protocol():
   Estimated cost: $85,000 (200 subjects × $425/subject)
   Timeline: 6 months (IRB + enrollment + analysis)
 """)
-    return {"test": "hba1c_protocol", "passed": True,
+    # None = not run: printing the protocol measures nothing.
+    return {"test": "hba1c_protocol", "passed": None,
             "note": "Protocol documented — requires clinical study"}
 
 def test_glucose(sim=True):
@@ -549,20 +550,14 @@ def test_tens_safety(sim=True):
               CRITERIA["tens_pulse_width_us"] <= 500.0,
               f"Firmware limit: {CRITERIA['tens_pulse_width_us']} µs (spec: ≤500 µs)")
 
-        # BLE disconnect safety
-        check("Output stops on BLE disconnect",
-              True,  # Firmware-enforced: TENS disabled if BLE connection lost
-              "Verified in firmware: TENS disabled on BLE disconnect")
-
-        # Electrode impedance check
-        check("Electrode impedance monitoring",
-              True,  # Firmware monitors electrode impedance, disables if >10 kΩ
-              "Firmware disables TENS if electrode impedance >10 kΩ")
-
-        # Thermal safety
-        check("Thermal cutoff",
-              True,  # Firmware monitors skin temperature, disables TENS if >42°C
-              "Firmware disables TENS if skin temperature >42°C")
+        # The simulation has no model of these three, so they are listed as
+        # not run rather than passed.
+        for name in ("Output stops on BLE disconnect",
+                     "Electrode impedance monitoring",
+                     "Thermal cutoff"):
+            warn(f"{name}: NOT RUN — needs the firmware on a device")
+            results["checks"].append({"name": name, "passed": None,
+                                      "detail": "NOT RUN — needs the firmware on a device"})
 
     return results
 
@@ -600,8 +595,10 @@ def run_all_tests(sim=True, device_addr=None):
     print(f"{'═'*60}{NC}")
 
     total_pass = 0
+    not_run = sum(1 for r in all_results if r.get("passed") is None)
     for r in all_results:
-        status = "✅ PASS" if r.get("passed") else "❌ FAIL"
+        status = ("⏭️  NOT RUN" if r.get("passed") is None
+                  else "✅ PASS" if r["passed"] else "❌ FAIL")
         name = r.get("test", "unknown").upper()
         checks = r.get("checks", [])
         passed_checks = sum(1 for c in checks if c.get("passed"))
@@ -611,9 +608,10 @@ def run_all_tests(sim=True, device_addr=None):
         if r.get("passed"):
             total_pass += 1
 
-    print(f"\n  Result: {total_pass}/{len(all_results)} tests passed")
-    overall = total_pass == len(all_results)
-    print(f"  Overall: {'✅ ALL SENSOR TESTS PASSED' if overall else '⚠️  SOME TESTS FAILED'}")
+    total_run = len(all_results) - not_run
+    print(f"\n  Result: {total_pass}/{total_run} tests passed, {not_run} not run")
+    overall = total_pass == total_run
+    print(f"  Overall: {'✅ ALL SENSOR TESTS THAT RAN PASSED' if overall else '⚠️  SOME TESTS FAILED'}")
 
     # Save report
     report = {
@@ -624,6 +622,7 @@ def run_all_tests(sim=True, device_addr=None):
         "summary": {
             "total": len(all_results),
             "passed": total_pass,
+            "not_run": not_run,
             "overall_pass": overall,
         }
     }
