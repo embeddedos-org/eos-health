@@ -38,6 +38,13 @@ LOG_MODULE_REGISTER(data_buffer, LOG_LEVEL_INF);
 #define RECORD_HEADER_SIZE  8U
 #define RECORD_MAX_DATA    128U
 
+/* Padding: when a record would cross the end of the NVM ring, the unused
+ * tail is marked with a pad record (type SENSOR_TYPE_PAD) so readers skip it.
+ * A tail shorter than PAD_MIN_TAIL cannot hold a header, so readers treat it
+ * as implicit padding. Pad bytes are counted in bytes_used. */
+#define PAD_MIN_TAIL       (RECORD_HEADER_SIZE + 2U)
+#define SENSOR_TYPE_PAD    0x00
+
 /* ── In-RAM ring buffer for fast writes ─────────────────────── */
 #define RAM_RING_SIZE  (8 * 1024U)
 static uint8_t ram_ring_buf[RAM_RING_SIZE];
@@ -97,15 +104,20 @@ int data_buffer_write(sensor_type_t type, uint8_t flags,
     if (len > RECORD_MAX_DATA) return -EINVAL;
 
     uint16_t total = RECORD_HEADER_SIZE + len + 2; /* +2 for CRC16 */
+    const uint32_t capacity = DATA_BUF_SIZE - DATA_BUF_HEADER_SIZE;
 
     k_mutex_lock(&buf_mutex, K_FOREVER);
 
-    /* Check if buffer is full */
+    /* A record that does not fit before the end of the ring moves to the
+     * start, and the tail is padded. */
+    uint32_t tail = DATA_BUF_SIZE - buf_state.write_offset;
+    uint32_t pad  = (tail < total) ? tail : 0;
+    uint32_t need = pad + total;
+
     if (flags & DATA_FLAG_CRITICAL) {
-        /* Drop oldest non-critical records until there is room. If the
-         * buffer holds only critical records, there is nothing safe to
-         * drop — report -ENOBUFS like the non-critical path. */
-        while (buf_state.bytes_used + total > DATA_BUF_SIZE - DATA_BUF_HEADER_SIZE) {
+        /* Free space from the oldest end until there is room. If the oldest
+         * record is critical, nothing is dropped and the write fails. */
+        while (buf_state.bytes_used + need > capacity) {
             if (data_buffer_drop_oldest_noncritical() != 0) {
                 buf_state.overflow = true;
                 k_mutex_unlock(&buf_mutex);
@@ -114,11 +126,24 @@ int data_buffer_write(sensor_type_t type, uint8_t flags,
                 return -ENOBUFS;
             }
         }
-    } else if (buf_state.bytes_used + total > DATA_BUF_SIZE - DATA_BUF_HEADER_SIZE) {
+    } else if (buf_state.bytes_used + need > capacity) {
         buf_state.overflow = true;
         k_mutex_unlock(&buf_mutex);
         LOG_WRN("Data buffer full — dropping record type %u", type);
         return -ENOBUFS;
+    }
+
+    if (pad > 0) {
+        if (pad >= PAD_MIN_TAIL) {
+            uint8_t pad_hdr[RECORD_HEADER_SIZE] = { SENSOR_TYPE_PAD, 0 };
+            uint16_t pad_len = (uint16_t)(pad - PAD_MIN_TAIL);
+            pad_hdr[2] = (uint8_t)(pad_len & 0xFF);
+            pad_hdr[3] = (uint8_t)(pad_len >> 8);
+            flash_area_write(buf_state.fa, buf_state.write_offset, pad_hdr,
+                             RECORD_HEADER_SIZE);
+        }
+        buf_state.bytes_used += pad;
+        buf_state.write_offset = DATA_BUF_HEADER_SIZE;
     }
 
     /* Build record header */
@@ -170,12 +195,25 @@ int data_buffer_sync_start(data_buffer_sync_cb_t cb)
     uint32_t synced = 0;
 
     while (synced < buf_state.record_count) {
+        /* Tail too short for a header: the writer wrapped here */
+        if (DATA_BUF_SIZE - off < PAD_MIN_TAIL) {
+            off = DATA_BUF_HEADER_SIZE;
+            continue;
+        }
+
         /* Read record header */
         uint8_t hdr[RECORD_HEADER_SIZE];
         flash_area_read(buf_state.fa, off, hdr, RECORD_HEADER_SIZE);
 
         uint16_t data_len = hdr[2] | ((uint16_t)hdr[3] << 8);
         uint16_t total    = RECORD_HEADER_SIZE + data_len + 2;
+
+        if (hdr[0] == SENSOR_TYPE_PAD) {
+            /* Padding at the end of the ring: skip, not a record */
+            off += total;
+            if (off >= DATA_BUF_SIZE) off = DATA_BUF_HEADER_SIZE;
+            continue;
+        }
 
         /* Read data */
         uint8_t record_data[RECORD_MAX_DATA];
@@ -226,50 +264,62 @@ void data_buffer_clear(void)
 }
 
 /*
- * Drop the oldest non-critical record to make room for a critical write.
+ * Free the oldest space for a critical write. Only the oldest entry can be
+ * removed: a non-critical record behind a critical one cannot be unlinked
+ * without leaving a gap in the ring.
  *
- * Called with buf_mutex held. Scans from read_offset, unlinks the first
- * record without DATA_FLAG_CRITICAL (advances read_offset past it,
- * decrements record_count/bytes_used), and persists the header.
- *
- * Returns 0 if a record was dropped, -ENOBUFS if every buffered record is
- * critical (nothing safe to drop).
+ * Padding at the oldest end is consumed first. Then the oldest record is
+ * dropped if it is non-critical. Returns 0 if any space was freed, -ENOBUFS if
+ * nothing could be freed (the oldest record is critical). Called with buf_mutex held.
  */
 static int data_buffer_drop_oldest_noncritical(void)
 {
-    uint32_t off = buf_state.read_offset;
+    bool freed = false;
 
-    for (uint32_t scanned = 0; scanned < buf_state.record_count; scanned++) {
+    while (buf_state.bytes_used > 0) {
+        uint32_t off = buf_state.read_offset;
+
+        if (DATA_BUF_SIZE - off < PAD_MIN_TAIL) {
+            /* Implicit padding: the writer wrapped without a pad record */
+            buf_state.bytes_used -= DATA_BUF_SIZE - off;
+            buf_state.read_offset = DATA_BUF_HEADER_SIZE;
+            freed = true;
+            continue;
+        }
+
         uint8_t hdr[RECORD_HEADER_SIZE];
         flash_area_read(buf_state.fa, off, hdr, RECORD_HEADER_SIZE);
-
         uint16_t data_len = hdr[2] | ((uint16_t)hdr[3] << 8);
-        uint16_t total    = RECORD_HEADER_SIZE + data_len + 2; /* +2 CRC16 */
+        uint16_t total    = RECORD_HEADER_SIZE + data_len + 2;
 
-        if (!(hdr[1] & DATA_FLAG_CRITICAL)) {
-            /* Victim found — unlink it. */
-            off += total;
-            if (off >= DATA_BUF_SIZE) {
-                off = DATA_BUF_HEADER_SIZE;
-            }
-            buf_state.read_offset = off;
-            buf_state.record_count--;
+        if (hdr[0] == SENSOR_TYPE_PAD) {
             buf_state.bytes_used -= total;
-            buf_state.overflow = true;
-            data_buffer_save_header();
-            LOG_WRN("Dropped oldest non-critical record (%u bytes) for critical write",
-                    total);
-            return 0;
+            off += total;
+            buf_state.read_offset = (off >= DATA_BUF_SIZE) ? DATA_BUF_HEADER_SIZE : off;
+            freed = true;
+            continue;
+        }
+
+        if (hdr[1] & DATA_FLAG_CRITICAL) {
+            break;   /* oldest record is critical: stop */
         }
 
         off += total;
-        if (off >= DATA_BUF_SIZE) {
-            off = DATA_BUF_HEADER_SIZE;
-        }
+        buf_state.read_offset = (off >= DATA_BUF_SIZE) ? DATA_BUF_HEADER_SIZE : off;
+        buf_state.record_count--;
+        buf_state.bytes_used -= total;
+        buf_state.overflow = true;
+        LOG_WRN("Dropped oldest non-critical record (%u bytes) for critical write",
+                total);
+        freed = true;
+        break;
     }
 
-    /* All buffered records are critical — nothing safe to drop. */
-    return -ENOBUFS;
+    if (!freed) {
+        return -ENOBUFS;
+    }
+    data_buffer_save_header();
+    return 0;
 }
 
 static void data_buffer_save_header(void)
