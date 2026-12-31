@@ -226,8 +226,14 @@ static void crash_log_save(const crash_log_nvm_t *log)
 {
     const struct flash_area *fa;
     flash_area_open(CRASH_LOG_PARTITION_ID, &fa);
-    flash_area_erase(fa, 0, sizeof(*log));
-    flash_area_write(fa, 0, log, sizeof(*log));
+    /* The partition is one 4 KB page. The driver refuses to erase less. */
+    int rc = flash_area_erase(fa, 0, fa->fa_size);
+    if (rc == 0) {
+        rc = flash_area_write(fa, 0, log, sizeof(*log));
+    }
+    if (rc) {
+        LOG_ERR("Crash log save failed: %d", rc);
+    }
     flash_area_close(fa);
 }
 
@@ -256,6 +262,9 @@ void crash_clear_log(void)
 {
     const struct flash_area *fa;
     flash_area_open(CRASH_LOG_PARTITION_ID, &fa);
-    flash_area_erase(fa, 0, sizeof(crash_log_nvm_t));
+    int rc = flash_area_erase(fa, 0, fa->fa_size);
+    if (rc) {
+        LOG_ERR("Crash log clear failed: %d", rc);
+    }
     flash_area_close(fa);
 }

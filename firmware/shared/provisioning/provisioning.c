@@ -103,7 +103,8 @@ int provisioning_write(const prov_data_t *data)
     int rc = flash_area_open(PROV_PARTITION_ID, &fa);
     if (rc) return rc;
 
-    rc = flash_area_erase(fa, 0, sizeof(prov_data_t));
+    /* The partition is one 4 KB page. The driver refuses to erase less. */
+    rc = flash_area_erase(fa, 0, fa->fa_size);
     if (rc) { flash_area_close(fa); return rc; }
 
     rc = flash_area_write(fa, 0, &d, sizeof(d));
