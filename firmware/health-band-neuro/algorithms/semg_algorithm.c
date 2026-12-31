@@ -31,6 +31,8 @@
 
 #define SEMG_FS         2000    /* Sample rate Hz */
 #define SEMG_CHANNELS   8
+#define SEMG_ENV_DECIM  20              /* 2000 Hz → 100 Hz tremor envelope */
+#define SEMG_ENV_WINDOW (SEMG_FS / SEMG_ENV_DECIM / 2)  /* 500 ms */
 #define SEMG_BP_LOW     20.0f   /* Bandpass lower cutoff Hz */
 #define SEMG_BP_HIGH    450.0f  /* Bandpass upper cutoff Hz */
 #define SEMG_RMS_WINDOW (SEMG_FS / 10)  /* 100ms = 200 samples */
@@ -45,6 +47,15 @@ static const float bp_a[5] = { 1.0f, -1.8227f, 1.4365f, -0.5965f, 0.1070f };
 /* ── Notch filter coefficients (50 Hz @ 2kHz) */
 static const float notch_b[3] = { 0.9911f, -1.9021f, 0.9911f };
 static const float notch_a[3] = { 1.0f, -1.9021f, 0.9822f };
+
+/* ── Tremor bandpass coefficients (envelope at 100 Hz) ──────────
+ * scipy.signal.butter(1, [lo, hi], btype='band', fs=100): b = {g, 0, -g} */
+static const float tremor_4_6_b0 = 0.05919070f;
+static const float tremor_4_6_a[2]  = { -1.79306383f, 0.88161859f };
+static const float tremor_8_12_b0 = 0.11216024f;
+static const float tremor_8_12_a[2] = { -1.44797260f, 0.77567951f };
+
+typedef struct { float x[2], y[2]; } tremor_bp_t;
 
 typedef struct {
     /* Per-channel filter states */
@@ -65,8 +76,11 @@ typedef struct {
     bool  mdf_initialized;
 
     /* Tremor detection */
-    float tremor_power_4_6hz[SEMG_CHANNELS];   /* Parkinson's range */
-    float tremor_power_8_12hz[SEMG_CHANNELS];  /* Essential tremor range */
+    float env_acc[SEMG_CHANNELS];              /* Rectified sum, 10 ms */
+    float env_buf[SEMG_CHANNELS][SEMG_ENV_WINDOW];
+    tremor_bp_t tremor_4_6[SEMG_CHANNELS];     /* Parkinson's range */
+    tremor_bp_t tremor_8_12[SEMG_CHANNELS];    /* Essential tremor range */
+    float tremor_prev[3];                      /* Previous 500 ms: bands, total */
 
     /* Results */
     eos_semg_result_t result;
@@ -134,6 +148,15 @@ void semg_process_sample(const int32_t *raw_samples)
 
         /* ── Median frequency buffer (for fatigue) ────────────── */
         semg.mdf_buf[ch][semg.mdf_idx % SEMG_MDF_WINDOW] = notch;
+
+        /* ── Tremor envelope: 10 ms means of the rectified signal ─ */
+        semg.env_acc[ch] += fabsf(notch);
+        if (semg.sample_count % SEMG_ENV_DECIM == 0) {
+            uint32_t slot = semg.sample_count / SEMG_ENV_DECIM - 1;
+            semg.env_buf[ch][slot % SEMG_ENV_WINDOW] =
+                semg.env_acc[ch] / SEMG_ENV_DECIM;
+            semg.env_acc[ch] = 0.0f;
+        }
     }
     semg.rms_idx++;
     semg.mdf_idx++;
@@ -200,30 +223,46 @@ static void semg_compute_fatigue(void)
     semg.mdf_initialized = true;
 }
 
+static float tremor_bandpass(tremor_bp_t *s, float x, float b0, const float a[2])
+{
+    float y = b0 * (x - s->x[1]) - a[0] * s->y[0] - a[1] * s->y[1];
+    s->x[1] = s->x[0]; s->x[0] = x;
+    s->y[1] = s->y[0]; s->y[0] = y;
+    return y;
+}
+
 /* ── Tremor detection ───────────────────────────────────────── */
 static void semg_compute_tremor(void)
 {
     /* Compute power in Parkinson's (4–6 Hz) and Essential (8–12 Hz) bands
-     * using bandpass-filtered RMS from the first channel (wrist flexor)
+     * of the muscle activation envelope, as a share of its total power.
+     * Tremor modulates the envelope; the raw sEMG has nothing below 20 Hz.
+     * The envelope is sampled at 100 Hz: at the 2 Hz this function runs at,
+     * neither band is observable and any steady contraction looked like tremor.
      */
     float power_4_6 = 0.0f, power_8_12 = 0.0f, total = 0.0f;
 
-    /* Approximate band power using moving average differences */
-    static float ma_fast[SEMG_CHANNELS] = {0};  /* ~12 Hz cutoff */
-    static float ma_slow[SEMG_CHANNELS] = {0};  /* ~3 Hz cutoff */
-
     for (int ch = 0; ch < SEMG_CHANNELS; ch++) {
-        float rms = (float)semg.result.rms_uv[ch];
-        ma_fast[ch] = 0.92f * ma_fast[ch] + 0.08f * rms;
-        ma_slow[ch] = 0.98f * ma_slow[ch] + 0.02f * rms;
+        for (int i = 0; i < SEMG_ENV_WINDOW; i++) {
+            float env = semg.env_buf[ch][i];
+            float band_4_6  = tremor_bandpass(&semg.tremor_4_6[ch], env,
+                                              tremor_4_6_b0, tremor_4_6_a);
+            float band_8_12 = tremor_bandpass(&semg.tremor_8_12[ch], env,
+                                              tremor_8_12_b0, tremor_8_12_a);
 
-        float band_4_6  = ma_fast[ch] - ma_slow[ch];
-        float band_8_12 = rms - ma_fast[ch];
-
-        power_4_6  += band_4_6  * band_4_6;
-        power_8_12 += band_8_12 * band_8_12;
-        total      += rms * rms;
+            power_4_6  += band_4_6  * band_4_6;
+            power_8_12 += band_8_12 * band_8_12;
+            total      += env * env;
+        }
     }
+
+    /* Report over 1 s, a whole number of 5 Hz and 10 Hz cycles: over 500 ms
+     * the 4–6 Hz share swings with the phase of the tremor. */
+    const float current[3] = { power_4_6, power_8_12, total };
+    power_4_6  += semg.tremor_prev[0];
+    power_8_12 += semg.tremor_prev[1];
+    total      += semg.tremor_prev[2];
+    memcpy(semg.tremor_prev, current, sizeof(current));
 
     if (total > 0.0f) {
         semg.result.tremor_4_6hz_pct  = (uint8_t)fminf(100.0f, power_4_6  / total * 100.0f);
