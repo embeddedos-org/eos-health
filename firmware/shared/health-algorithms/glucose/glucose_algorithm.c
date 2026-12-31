@@ -39,6 +39,7 @@ typedef struct {
     float Q;    /* Process noise */
     float R;    /* Measurement noise */
     float K;    /* Kalman gain */
+    bool  seeded; /* x holds a value; false: take the first measurement */
 } kalman_t;
 
 /* ── Per-analyte state ──────────────────────────────────────── */
@@ -97,14 +98,22 @@ void glucose_algorithm_init(const glucose_cal_t *factory_cal)
     glu.glucose.kalman   = (kalman_t){0.0f, 1.0f, 0.1f, 2.0f, 0.0f};
     glu.lactate.kalman   = (kalman_t){0.0f, 1.0f, 0.2f, 3.0f, 0.0f};
     glu.cortisol.kalman  = (kalman_t){0.0f, 1.0f, 0.5f, 5.0f, 0.0f};
-    glu.sodium.kalman    = (kalman_t){140.0f, 1.0f, 0.1f, 1.0f, 0.0f};
-    glu.potassium.kalman = (kalman_t){4.0f, 1.0f, 0.1f, 0.5f, 0.0f};
+    glu.sodium.kalman    = (kalman_t){140.0f, 1.0f, 0.1f, 1.0f, 0.0f, true};
+    glu.potassium.kalman = (kalman_t){4.0f, 1.0f, 0.1f, 0.5f, 0.0f, true};
     glu.uric_acid.kalman = (kalman_t){0.0f, 1.0f, 0.3f, 2.0f, 0.0f};
 }
 
 /* ── Kalman update step ─────────────────────────────────────── */
 static float kalman_update(kalman_t *k, float measurement)
 {
+    /* There is no prior estimate: 0 is not a plausible concentration, and
+     * climbing from it reads as hypoglycaemia at first. */
+    if (!k->seeded) {
+        k->x = measurement;
+        k->seeded = true;
+        return k->x;
+    }
+
     /* Predict */
     k->P = k->P + k->Q;
 
@@ -186,7 +195,8 @@ void glucose_process_reading(const glucose_raw_t *raw)
     glu.result.confidence = glu.warmed_up ? 90 : 50;
 
     /* Glucose trend (rising/falling/stable) */
-    static float prev_glucose = 0.0f;
+    static float prev_glucose;
+    if (glu.uptime_s == 300) prev_glucose = glu_mgdl; /* first reading: no trend yet */
     float delta = glu_mgdl - prev_glucose;
     if (delta > 2.0f)       glu.result.trend = GLUCOSE_TREND_RISING;
     else if (delta < -2.0f) glu.result.trend = GLUCOSE_TREND_FALLING;
