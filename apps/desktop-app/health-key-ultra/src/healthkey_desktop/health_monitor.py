@@ -9,6 +9,13 @@ class HealthMonitor:
         self._readings = []
 
     def add_reading(self, hr, spo2, temp):
+        # Same limits as VitalsMonitor in the HEALTH-BAND desktop app.
+        if not (20 <= hr <= 300):
+            raise ValueError(f"HR out of range: {hr}")
+        if not (50 <= spo2 <= 100):
+            raise ValueError(f"SpO2 out of range: {spo2}")
+        if not (30.0 <= temp <= 45.0):
+            raise ValueError(f"Temp out of range: {temp}")
         self._readings.append({"hr": hr, "spo2": spo2, "temp": temp})
 
     def get_latest(self):
