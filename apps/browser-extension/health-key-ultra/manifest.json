@@ -4,6 +4,7 @@
   "version": "1.4.0",
   "description": "Biometric & TOTP authentication via HealthKey-Ulta wearable",
   "permissions": [
+    "alarms",
     "storage",
     "tabs",
     "notifications",
