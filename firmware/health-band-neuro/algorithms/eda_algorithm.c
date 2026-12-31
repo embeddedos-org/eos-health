@@ -75,14 +75,16 @@ void eda_process_sample(const eda_sample_t *sample)
     eda.prev_scr = scr;
 
     /* ── SCR rate: count in rolling 60-second window ───────────── */
-    eda.scr_buf[eda.scr_idx % EDA_SCR_WINDOW] = scr;
-    eda.scr_idx++;
+    eda.scr_buf[eda.scr_idx] = scr;
+    eda.scr_idx = (eda.scr_idx + 1) % EDA_SCR_WINDOW;
     if (eda.scr_idx % EDA_FS == 0) {
         /* Recount SCRs in window */
         uint8_t count = 0;
         bool in_event = false;
+        /* Oldest sample first: scr_idx is the next slot to overwrite. From
+         * slot 0, a response stored across the end of the ring counted twice. */
         for (int i = 0; i < EDA_SCR_WINDOW; i++) {
-            float s = eda.scr_buf[i];
+            float s = eda.scr_buf[(eda.scr_idx + i) % EDA_SCR_WINDOW];
             if (!in_event && s > EDA_SCR_MIN) { in_event = true; count++; }
             if (in_event && s < EDA_SCR_MIN * 0.5f) { in_event = false; }
         }
