@@ -296,7 +296,11 @@ def run_signal_integrity_simulation():
     spacings = np.linspace(0.05, 1.0, 50)
     w_ecg = 0.15  # mm — ECG trace width
     z_diff_fr4 = [differential_impedance(w_ecg, s, H_FR4_MM, ER_FR4) for s in spacings]
-    s_100_fr4 = spacings[np.argmin(np.abs(np.array(z_diff_fr4) - 100))]
+    idx_100 = np.argmin(np.abs(np.array(z_diff_fr4) - Z_DIFF_TARGET))
+    s_100_fr4 = spacings[idx_100]
+    z_at_s = z_diff_fr4[idx_100]
+    # The closest spacing in the sweep is only an answer if the sweep reaches 100Ω.
+    diff_reachable = min(z_diff_fr4) <= Z_DIFF_TARGET <= max(z_diff_fr4)
 
     # 4. EMI spectrum
     freqs_emi = np.logspace(4, 9, 2000)  # 10 kHz to 1 GHz
@@ -388,8 +392,8 @@ def run_signal_integrity_simulation():
     ax4.plot(spacings, z_diff_fr4, color=c[4], lw=2)
     ax4.axhline(100, color=c[1], lw=1, linestyle='--', label='100Ω target')
     ax4.axvline(s_100_fr4, color=c[2], lw=1, linestyle='--',
-                label=f's={s_100_fr4:.3f}mm for 100Ω')
-    ax4.scatter([s_100_fr4], [100], color=c[2], s=60, zorder=5)
+                label=f's={s_100_fr4:.3f}mm: {z_at_s:.0f}Ω')
+    ax4.scatter([s_100_fr4], [z_at_s], color=c[2], s=60, zorder=5)
     ax4.set_xlabel('Trace Spacing (mm)', color=text_c, fontsize=7)
     ax4.set_ylabel('Differential Impedance (Ω)', color=text_c, fontsize=7)
     leg(ax4)
@@ -457,7 +461,10 @@ def run_signal_integrity_simulation():
     print(f"\n  PCB Trace Impedance:")
     print(f"    50Ω width (FR4):     {w_50_fr4:.3f} mm")
     print(f"    50Ω width (Flex):    {w_50_flex:.3f} mm")
-    print(f"    100Ω diff spacing:   {s_100_fr4:.3f} mm (w={w_ecg}mm)")
+    if diff_reachable:
+        print(f"    100Ω diff spacing:   {s_100_fr4:.3f} mm (w={w_ecg}mm)")
+    else:
+        print(f"    100Ω diff spacing:   none (w={w_ecg}mm; closest {z_at_s:.0f}Ω at {s_100_fr4:.3f} mm)")
 
     print(f"\n  EMI:")
     print(f"    Buck switching:      {BUCK_FREQ_HZ/1e6:.0f} MHz")
@@ -474,8 +481,8 @@ def run_signal_integrity_simulation():
          f"w={w_50_fr4:.3f}mm"),
         ("50Ω Flex width manufacturable (>0.05mm)", w_50_flex > 0.05,
          f"w={w_50_flex:.3f}mm"),
-        ("ECG diff pair spacing manufacturable (>0.05mm)", s_100_fr4 >= 0.050,
-         f"s={s_100_fr4:.3f}mm"),
+        ("ECG diff pair reaches 100Ω at a manufacturable spacing (≥0.05mm)", diff_reachable,
+         f"Zdiff={z_at_s:.0f}Ω at s={s_100_fr4:.3f}mm"),
         ("EMI at switching < FCC 48 dBµV", emi_at_sw < 48,
          f"EMI={emi_at_sw:.1f}dBµV"),
     ]
