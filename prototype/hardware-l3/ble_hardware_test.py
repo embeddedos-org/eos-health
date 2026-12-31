@@ -491,8 +491,8 @@ class VNAAntennaTest:
             info("  3. Sweep 2.3–2.6 GHz, 101 points")
             info("  4. Check S11 marker at 2.44 GHz — target < -10 dB")
             info("  5. Adjust Pi-network components if needed")
-            return {"device_type": device_type, "passed": True,
-                    "detail": "Manual VNA procedure documented"}
+            return {"device_type": device_type, "passed": False,
+                    "detail": "Not measured: nanovna library not installed"}
         except Exception as e:
             return {"device_type": device_type, "passed": False, "detail": str(e)}
 
@@ -682,8 +682,7 @@ def main():
 
     if args.vna:
         vna = VNAAntennaTest()
-        vna.run(args.device or "health-ring")
-        return
+        sys.exit(0 if vna.run(args.device or "health-ring")["passed"] else 1)
 
     asyncio.run(async_main(args))
 
