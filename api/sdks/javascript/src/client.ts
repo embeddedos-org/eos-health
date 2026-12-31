@@ -15,6 +15,15 @@ import { EosHealthError, AuthenticationError, RateLimitError } from './errors';
 const BASE_URL = 'https://api.eoshealth.io/v1';
 const SANDBOX_URL = 'https://sandbox.api.eoshealth.io/v1';
 
+// The resource methods take camelCase options (startDate, deviceId,
+// includeWaveform), but the API's query parameters are snake_case
+// (start_date, device_id, include_waveform; see api/openapi/eos-health-api.yaml).
+// The server ignores names it does not know, so sending the camelCase key
+// silently drops the filter and returns the default range.
+function toQueryName(key: string): string {
+  return key.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
+}
+
 export interface EosHealthClientOptions {
   accessToken: string;
   sandbox?: boolean;
@@ -73,7 +82,7 @@ export class EosHealthClient {
     const url = new URL(this.baseUrl + path);
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+        if (v !== undefined && v !== null) url.searchParams.set(toQueryName(k), String(v));
       });
     }
     const controller = new AbortController();
