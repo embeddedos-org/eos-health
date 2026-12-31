@@ -67,9 +67,11 @@ export default function DataVault() {
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const firstDevice = (devices as any[])[0];
-    if (!firstDevice) { toast.error("Pair a device first to upload files."); e.target.value = ""; return; }
-    addFile.mutate({ deviceId: firstDevice.id, fileName: file.name, fileType: "Other", fileSizeBytes: file.size });
+    const target = filterDevice === "all"
+      ? (devices as any[])[0]
+      : (devices as any[]).find(d => String(d.id) === filterDevice);
+    if (!target) { toast.error("Pair a device first to upload files."); e.target.value = ""; return; }
+    addFile.mutate({ deviceId: target.id, fileName: file.name, fileType: "Other", fileSizeBytes: file.size });
     e.target.value = "";
   };
 
