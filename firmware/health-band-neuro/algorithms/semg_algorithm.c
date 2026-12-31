@@ -62,7 +62,6 @@ typedef struct {
     float mdf_buf[SEMG_CHANNELS][SEMG_MDF_WINDOW];
     uint16_t mdf_idx;
     float initial_mdf[SEMG_CHANNELS];  /* MDF at start of session */
-    bool  mdf_initialized;
 
     /* Tremor detection */
     float tremor_power_4_6hz[SEMG_CHANNELS];   /* Parkinson's range */
@@ -185,8 +184,10 @@ static void semg_compute_fatigue(void)
             mdf = 20.0f + 430.0f * (1.0f - low_fraction);
         }
 
-        /* Initialize MDF reference on first computation */
-        if (!semg.mdf_initialized && mdf > 30.0f) {
+        /* Take the MDF reference from the first window with a signal. Tying it
+         * to the first window after boot left it 0, and fatigue off for the
+         * session, when the band was not yet on the arm. */
+        if (semg.initial_mdf[ch] == 0.0f && mdf > 30.0f) {
             semg.initial_mdf[ch] = mdf;
         }
 
@@ -197,7 +198,6 @@ static void semg_compute_fatigue(void)
             semg.result.fatigue_score = (uint8_t)fatigue;
         }
     }
-    semg.mdf_initialized = true;
 }
 
 /* ── Tremor detection ───────────────────────────────────────── */
