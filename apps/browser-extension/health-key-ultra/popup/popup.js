@@ -98,4 +98,13 @@ function showToast(msg) {
   setTimeout(() => { t.style.display = "none"; }, 2500);
 }
 
+// Extension pages may not run inline handlers (onclick="..."), so bind here.
+function bindButtons() {
+  document.getElementById("connectBtn").addEventListener("click", connectDevice);
+  document.getElementById("syncBtn").addEventListener("click", syncDevice);
+  document.querySelectorAll(".auth-btn").forEach(btn =>
+    btn.addEventListener("click", () => auth(btn.dataset.method)));
+}
+
+document.addEventListener("DOMContentLoaded", bindButtons);
 document.addEventListener("DOMContentLoaded", init);
