@@ -36,6 +36,7 @@
 #define SEMG_RMS_WINDOW (SEMG_FS / 10)  /* 100ms = 200 samples */
 #define SEMG_MDF_WINDOW (SEMG_FS / 2)   /* 500ms for median frequency */
 #define SEMG_FFT_SIZE   512
+#define SEMG_NCV_UNAVAILABLE 0xFF  /* nerve_conduction_ms: no measurement */
 
 /* ── Bandpass filter coefficients (4th order Butterworth, 20–450 Hz @ 2kHz) */
 /* Generated with scipy.signal.butter(4, [20/1000, 450/1000], btype='band') */
@@ -68,6 +69,11 @@ typedef struct {
     float tremor_power_4_6hz[SEMG_CHANNELS];   /* Parkinson's range */
     float tremor_power_8_12hz[SEMG_CHANNELS];  /* Essential tremor range */
 
+    /* Nerve conduction: last onset on ch0/ch7, as sample + fraction */
+    float    ncv_prev[2];
+    uint32_t ncv_onset[2];
+    float    ncv_frac[2];
+
     /* Results */
     eos_semg_result_t result;
     uint32_t sample_count;
@@ -78,6 +84,7 @@ static semg_state_t semg;
 void semg_algorithm_init(void)
 {
     memset(&semg, 0, sizeof(semg));
+    semg.result.nerve_conduction_ms = SEMG_NCV_UNAVAILABLE;
 }
 
 /* ── Apply 4th-order IIR bandpass ───────────────────────────── */
@@ -138,11 +145,13 @@ void semg_process_sample(const int32_t *raw_samples)
     semg.rms_idx++;
     semg.mdf_idx++;
 
+    /* Every sample: the latency being measured is under 1 ms */
+    semg_compute_nerve_conduction(filtered);
+
     /* ── Compute results every 500ms ────────────────────────── */
     if (semg.sample_count % (SEMG_FS / 2) == 0) {
         semg_compute_fatigue();
         semg_compute_tremor();
-        semg_compute_nerve_conduction(filtered);
     }
 }
 
@@ -243,29 +252,33 @@ static void semg_compute_nerve_conduction(const float *filtered)
      * NCV = electrode_distance_mm / latency_ms
      * Normal: 50–70 m/s; Neuropathy: <40 m/s
      */
-    static float ch0_prev = 0.0f, ch7_prev = 0.0f;
-    static uint32_t ch0_activation = 0, ch7_activation = 0;
+    const float now[2] = { filtered[0], filtered[7] };
 
-    /* Detect activation onset (threshold crossing) */
+    /* Detect activation onset (threshold crossing). 50–70 m/s over 20 mm is
+     * 0.3–0.4 ms, less than one 0.5 ms sample, so interpolate the crossing
+     * between the two samples around it. */
     float threshold = 100.0f; /* µV */
-    if (ch0_prev < threshold && filtered[0] >= threshold) {
-        ch0_activation = semg.sample_count;
+    for (int i = 0; i < 2; i++) {
+        if (semg.ncv_prev[i] < threshold && now[i] >= threshold) {
+            semg.ncv_onset[i] = semg.sample_count;
+            semg.ncv_frac[i]  = (threshold - semg.ncv_prev[i]) /
+                                (now[i] - semg.ncv_prev[i]);
+        }
+        semg.ncv_prev[i] = now[i];
     }
-    if (ch7_prev < threshold && filtered[7] >= threshold) {
-        ch7_activation = semg.sample_count;
-    }
-    ch0_prev = filtered[0];
-    ch7_prev = filtered[7];
 
     /* Compute NCV if both activations detected */
-    if (ch0_activation > 0 && ch7_activation > ch0_activation) {
-        uint32_t latency_samples = ch7_activation - ch0_activation;
-        float latency_ms = (float)latency_samples * 1000.0f / SEMG_FS;
+    if (semg.ncv_onset[0] > 0 && semg.ncv_onset[1] >= semg.ncv_onset[0]) {
+        float latency_samples = (float)(semg.ncv_onset[1] - semg.ncv_onset[0]) +
+                                semg.ncv_frac[1] - semg.ncv_frac[0];
+        float latency_ms = latency_samples * 1000.0f / SEMG_FS;
         /* Electrode spacing: 20mm between ch0 and ch7 */
-        float ncv_ms = 20.0f / latency_ms; /* m/s */
-        semg.result.nerve_conduction_ms = (uint8_t)fmaxf(0, fminf(100, ncv_ms));
-        ch0_activation = 0;
-        ch7_activation = 0;
+        float ncv_ms = (latency_ms > 0.0f) ? 20.0f / latency_ms : 0.0f; /* m/s */
+        /* Below 1 m/s the two onsets are not one travelling activation */
+        semg.result.nerve_conduction_ms = (ncv_ms >= 1.0f)
+            ? (uint8_t)fminf(100.0f, ncv_ms) : SEMG_NCV_UNAVAILABLE;
+        semg.ncv_onset[0] = 0;
+        semg.ncv_onset[1] = 0;
     }
 }
 
