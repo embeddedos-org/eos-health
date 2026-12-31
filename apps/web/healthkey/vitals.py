@@ -286,9 +286,18 @@ class RespiratoryRateEstimator:
         if len(accel_z) < int(self._FS * 10):  # Need at least 10 seconds
             return RespiratoryResult(0.0, False)
 
+        # Low-pass: a moving average over one period of twice the top breathing
+        # frequency (1 s), applied twice. Without it, sensor noise crosses the
+        # mean many times per breath and each crossing is counted.
+        window = int(self._FS / (2 * self._BREATH_BAND_HIGH))
+        smooth = [float(s) for s in accel_z]
+        for _ in range(2):
+            smooth = [math.fsum(smooth[i:i + window]) / window
+                      for i in range(len(smooth) - window + 1)]
+
         # Remove DC (mean subtraction)
-        mean_val = statistics.mean(accel_z)
-        centered = [s - mean_val for s in accel_z]
+        mean_val = statistics.mean(smooth)
+        centered = [s - mean_val for s in smooth]
 
         # Simple bandpass: count zero crossings in expected breath frequency range
         # Zero crossings per second / 2 = frequency in Hz → × 60 = breaths/min
@@ -304,7 +313,7 @@ class RespiratoryRateEstimator:
                 crossings += 1
             prev = s
 
-        duration_s = len(accel_z) / self._FS
+        duration_s = len(centered) / self._FS
         freq_hz = (crossings / 2.0) / duration_s
         breaths_per_min = freq_hz * 60.0
 
