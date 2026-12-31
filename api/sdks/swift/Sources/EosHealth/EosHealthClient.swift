@@ -150,7 +150,10 @@ extension JSONDecoder {
 
 // MARK: - Resource Base
 
-class BaseResource {
+// public, because every resource class below is public and Swift refuses a
+// public subclass of an internal class. Its members stay internal, so callers
+// cannot construct it or reach get(_:params:) directly.
+public class BaseResource {
     let baseURL: URL
     let session: URLSession
     init(baseURL: URL, session: URLSession) {
