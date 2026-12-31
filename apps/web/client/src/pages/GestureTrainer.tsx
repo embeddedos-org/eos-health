@@ -106,7 +106,10 @@ export default function GestureTrainer() {
     onError: (e) => toast.error(e.message),
   });
 
-  const updateGesture = trpc.semg.updateGesture.useMutation({ onSuccess: () => refetch() });
+  const updateGesture = trpc.semg.updateGesture.useMutation({
+    onSuccess: () => refetch(),
+    onError: (e) => toast.error(e.message),
+  });
   const deleteGesture = trpc.semg.deleteGesture.useMutation({
     onSuccess: () => { toast.success("Gesture removed"); refetch(); setSelectedId(null); },
   });
@@ -125,7 +128,12 @@ export default function GestureTrainer() {
     if (g) {
       const newSamples = (g.sampleCount ?? 0) + 10;
       const newAccuracy = Math.min(0.99, 0.55 + newSamples * 0.009);
-      updateGesture.mutate({ id: gestureId, sampleCount: newSamples, accuracy: newAccuracy });
+      try {
+        await updateGesture.mutateAsync({ id: gestureId, sampleCount: newSamples, accuracy: newAccuracy });
+      } catch {
+        setTrainState("idle"); // onError has shown the reason
+        return;
+      }
     }
     setTrainState("done");
     toast.success("Samples recorded — classifier updated");
