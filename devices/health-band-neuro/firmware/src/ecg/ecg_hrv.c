@@ -37,41 +37,31 @@
 
 /* ─── Pan-Tompkins preprocessing ─────────────────────────────────────────── */
 
-/**
- * @brief Bandpass filter: 5–15 Hz (derivative of Gaussian approximation)
- * Implemented as difference equation for embedded efficiency.
- */
+/* Bandpass 5–15 Hz, 4th-order Butterworth, as two biquads {b0,b1,b2,a1,a2}.
+ * scipy.signal.butter(2, [5, 15], btype="bandpass", fs=500, output="sos").
+ * The integer-coefficient filter in the 1985 paper is designed for 200 Hz and
+ * cannot be reused at 500 Hz. */
+static const float PT_BP_SOS[2][5] = {
+    { 0.00362168f,  0.00724336f,  0.00362168f, -1.85671789f,  0.88287786f },
+    { 1.00000000f, -2.00000000f,  1.00000000f, -1.94333248f,  0.94824176f },
+};
+
+/** Bandpass filter: 5–15 Hz (Direct Form II Transposed biquad cascade) */
 static void pt_bandpass(const int32_t *in, float *out, size_t n)
 {
-    /* Low-pass: y[n] = 2*y[n-1] - y[n-2] + x[n] - 2*x[n-6] + x[n-12]
-     * High-pass: y[n] = 32*x[n-16] - y[n-1] - x[n] + x[n-32]
-     * Combined approximation for embedded (simplified):
-     */
-    float lp[n], hp[n];
-    memset(lp, 0, sizeof(float) * n);
-    memset(hp, 0, sizeof(float) * n);
+    float z1[2] = {0}, z2[2] = {0};
 
-    /* Low-pass filter */
     for (size_t i = 0; i < n; i++) {
-        float xi = (float)in[i];
-        lp[i] = xi;
-        if (i >= 1)  lp[i] += 2.0f * lp[i-1];
-        if (i >= 2)  lp[i] -= lp[i-2];
-        if (i >= 6)  lp[i] -= 2.0f * (float)in[i-6];
-        if (i >= 12) lp[i] += (float)in[i-12];
-        lp[i] /= 36.0f;  /* Normalise gain */
+        float v = (float)in[i];
+        for (int k = 0; k < 2; k++) {
+            const float *c = PT_BP_SOS[k];
+            float y = c[0] * v + z1[k];
+            z1[k] = c[1] * v - c[3] * y + z2[k];
+            z2[k] = c[2] * v - c[4] * y;
+            v = y;
+        }
+        out[i] = v;
     }
-
-    /* High-pass filter */
-    for (size_t i = 0; i < n; i++) {
-        hp[i] = -lp[i];
-        if (i >= 16) hp[i] += 32.0f * lp[i-16];
-        if (i >= 17) hp[i] -= hp[i-1];
-        if (i >= 32) hp[i] -= lp[i-32];
-        hp[i] /= 32.0f;
-    }
-
-    memcpy(out, hp, sizeof(float) * n);
 }
 
 /** Five-point derivative filter */

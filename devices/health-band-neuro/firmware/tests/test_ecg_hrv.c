@@ -183,6 +183,27 @@ void test_r_peak_found_in_narrow_qrs_ecg(void)
     TEST_ASSERT_TRUE((r - 250) % 500 < 75);
 }
 
+/* ─── Test: mains interference is rejected ──────────────────────────────── */
+
+void test_r_peak_found_under_50hz_interference(void)
+{
+    /* One beat at sample 1250 with 50 Hz interference at a fifth of its
+     * amplitude. The 5–15 Hz bandpass must suppress the mains; before it did,
+     * 50 Hz passed at seven times the gain of 10 Hz and the reported peak was
+     * a mains crest near sample 50. */
+    enum { N = 2500 };
+    static int32_t ecg[N];
+    for (int i = 0; i < N; i++) {
+        double d = (i - 1250) / 5.0;
+        ecg[i] = (int32_t)lround(1000.0 * exp(-d * d / 2.0) +
+                                 200.0 * sin(2.0 * M_PI * 50.0 * i / 500.0));
+    }
+
+    uint32_t r = UINT32_MAX;
+    TEST_ASSERT_TRUE(ecg_detect_r_peak(ecg, N, &r));
+    TEST_ASSERT_TRUE(r >= 1245 && r <= 1255);
+}
+
 /* ─── Test: a shelf on a rising edge does not become the reported beat ──── */
 
 void test_rising_shelf_does_not_shift_the_reported_r_peak(void)
@@ -280,6 +301,7 @@ int main(void)
     RUN_TEST(test_rr_oscillation_at_0p15hz_is_high_frequency);
     RUN_TEST(test_signal_quality_in_range);
     RUN_TEST(test_r_peak_found_in_narrow_qrs_ecg);
+    RUN_TEST(test_r_peak_found_under_50hz_interference);
     RUN_TEST(test_rising_shelf_does_not_shift_the_reported_r_peak);
     RUN_TEST(test_tallest_beat_is_selected_at_positive_polarity);
     RUN_TEST(test_tallest_beat_is_selected_at_negative_polarity);
