@@ -309,6 +309,12 @@ async def test_connection_stability(address: str, duration_minutes: int = 60) ->
 
                     await asyncio.sleep(1.0)
 
+            # The link dropped without an exception: the loop above ended early.
+            if time.time() < end_time:
+                reconnections += 1
+                warn("Disconnected — reconnecting...")
+                await asyncio.sleep(2.0)
+
         except Exception as e:
             reconnections += 1
             warn(f"Disconnected: {e} — reconnecting...")
