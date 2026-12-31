@@ -206,18 +206,24 @@ function BLEScanPanel({ onPaired }: { onPaired: () => void }) {
   );
 }
 
+// What the Manual Pair dialog shows when it is opened for a new device
+const EMPTY_PAIR_FORM = {
+  deviceType: "HEALTH-BAND Neuro" as "HEALTH-KEY ULTRA" | "HEALTH-BAND Neuro",
+  name: "",
+  serialNumber: "",
+  connectionType: "BLE" as "BLE" | "USB-C" | "Wi-Fi",
+};
+
 function PairDialog({ onSuccess }: { onSuccess: () => void }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    deviceType: "HEALTH-BAND Neuro" as "HEALTH-KEY ULTRA" | "HEALTH-BAND Neuro",
-    name: "",
-    serialNumber: "",
-    connectionType: "BLE" as "BLE" | "USB-C" | "Wi-Fi",
-  });
+  const [form, setForm] = useState(EMPTY_PAIR_FORM);
   const pair = trpc.devices.pair.useMutation({
     onSuccess: () => {
       toast.success("Device paired successfully");
       setOpen(false);
+      // The next device starts from an empty form, not from this one's
+      // name and serial number
+      setForm(EMPTY_PAIR_FORM);
       onSuccess();
     },
     onError: (e) => toast.error(e.message),
