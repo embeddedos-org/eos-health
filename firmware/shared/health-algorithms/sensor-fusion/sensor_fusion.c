@@ -238,13 +238,21 @@ static void sensor_fusion_check_alerts(const eos_ecg_result_t *ecg,
         } \
     } while(0)
 
+    /* 0 means "no reading" for SpO2 (no finger contact, spo2_algorithm.c),
+     * heart rate (fewer than two RR intervals yet) and glucose (no HEALTH-LAB;
+     * the feature vector above treats it the same way). A low-value alert
+     * needs an actual reading, or every unconnected sensor raised one. */
     if (ecg->afib_flag)          ADD_ALERT(ALERT_AFIB,          SEVERITY_HIGH);
-    if (spo2->spo2 < 90)         ADD_ALERT(ALERT_LOW_SPO2,      SEVERITY_CRITICAL);
-    if (spo2->spo2 < 95)         ADD_ALERT(ALERT_LOW_SPO2,      SEVERITY_MEDIUM);
+    if (spo2->spo2 > 0 && spo2->spo2 < 90)
+                                 ADD_ALERT(ALERT_LOW_SPO2,      SEVERITY_CRITICAL);
+    if (spo2->spo2 > 0 && spo2->spo2 < 95)
+                                 ADD_ALERT(ALERT_LOW_SPO2,      SEVERITY_MEDIUM);
     if (ecg->heart_rate > 150)   ADD_ALERT(ALERT_HIGH_HR,       SEVERITY_HIGH);
-    if (ecg->heart_rate < 40)    ADD_ALERT(ALERT_LOW_HR,        SEVERITY_HIGH);
+    if (ecg->heart_rate > 0 && ecg->heart_rate < 40)
+                                 ADD_ALERT(ALERT_LOW_HR,        SEVERITY_HIGH);
     if (bp->systolic / 10 > 160) ADD_ALERT(ALERT_HIGH_BP,       SEVERITY_HIGH);
-    if (in->glucose_mgdl < 70)   ADD_ALERT(ALERT_LOW_GLUCOSE,   SEVERITY_CRITICAL);
+    if (in->glucose_mgdl > 0 && in->glucose_mgdl < 70)
+                                 ADD_ALERT(ALERT_LOW_GLUCOSE,   SEVERITY_CRITICAL);
     if (in->glucose_mgdl > 250)  ADD_ALERT(ALERT_HIGH_GLUCOSE,  SEVERITY_HIGH);
 }
 
