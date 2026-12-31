@@ -47,6 +47,8 @@ class VitalsMonitor:
             alerts.append({"type": "hypoxia", "value": latest["spo2"], "severity": sev})
         if latest["temp"] > self.TEMP_NORMAL[1]:
             alerts.append({"type": "fever", "value": latest["temp"], "severity": "warning"})
+        elif latest["temp"] < self.TEMP_NORMAL[0]:
+            alerts.append({"type": "low_temperature", "value": latest["temp"], "severity": "warning"})
         return alerts
 
     def compute_wellness_score(self):
