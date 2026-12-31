@@ -154,8 +154,12 @@ const breathTestRouter = router({
       testType: z.enum(["BAC", "VOC", "Both"]).default("BAC"),
       bacValue: z.number().optional(),
       vocPpm: z.number().optional(),
-      result: z.enum(["Clear", "Caution", "Alert"]).default("Clear"),
-    }))
+      result: z.enum(["Clear", "Caution", "Alert"]).optional(),
+    }).refine(
+      // A reading must not be recorded as "Clear" (the column default) unless the caller says so.
+      (test) => test.result !== undefined || (test.bacValue === undefined && test.vocPpm === undefined),
+      { path: ["result"], message: "result is required with a BAC or VOC reading" },
+    ))
     .mutation(async ({ ctx, input }) => {
       await createBreathTest({ ...input, userId: ctx.user.id });
       return { success: true };
