@@ -126,7 +126,19 @@ void semg_process_sample(const int32_t *raw_samples)
         semg.rms_buf[ch][semg.rms_idx % SEMG_RMS_WINDOW] = notch;
         semg.rms_sq_sum[ch] += notch * notch;
 
-        float rms = sqrtf(semg.rms_sq_sum[ch] / SEMG_RMS_WINDOW);
+        /* Rebuild the running sum once per window. The rounding error left by
+         * a large artifact is bigger than a resting signal and otherwise
+         * never decays; it can also push the sum below zero, and the NaN from
+         * sqrtf() was then stored as 65535 uV. */
+        if (semg.rms_idx % SEMG_RMS_WINDOW == SEMG_RMS_WINDOW - 1) {
+            float sum = 0.0f;
+            for (int i = 0; i < SEMG_RMS_WINDOW; i++) {
+                sum += semg.rms_buf[ch][i] * semg.rms_buf[ch][i];
+            }
+            semg.rms_sq_sum[ch] = sum;
+        }
+
+        float rms = sqrtf(fmaxf(semg.rms_sq_sum[ch], 0.0f) / SEMG_RMS_WINDOW);
         semg.result.rms_uv[ch] = (uint16_t)fminf(rms, 65535.0f);
 
         /* ── Muscle activation threshold (>50 µV RMS = active) ── */
