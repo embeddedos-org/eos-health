@@ -75,14 +75,19 @@ class ECGProcessor:
         rr = [(peaks[i+1] - peaks[i]) / self.SAMPLE_RATE * 1000 for i in range(len(peaks)-1)]
         mean_rr = sum(rr) / len(rr)
         cv = math.sqrt(sum((r - mean_rr)**2 for r in rr) / len(rr)) / mean_rr
+        # Reported next to the type: a fast or slow rate decides the type first
+        # and would otherwise hide an irregular rhythm.
+        irregular = cv > 0.15
         hr = self.compute_heart_rate()
         if hr > 100:
-            return {"type": "tachycardia", "confidence": min(0.95, cv * 3 + 0.6)}
+            return {"type": "tachycardia", "confidence": min(0.95, cv * 3 + 0.6),
+                    "irregular": irregular}
         if hr < 60:
-            return {"type": "bradycardia", "confidence": min(0.95, 0.7)}
-        if cv > 0.15:
-            return {"type": "atrial_fibrillation", "confidence": min(0.90, cv * 2)}
-        return {"type": "normal_sinus_rhythm", "confidence": 0.95}
+            return {"type": "bradycardia", "confidence": min(0.95, 0.7), "irregular": irregular}
+        if irregular:
+            return {"type": "atrial_fibrillation", "confidence": min(0.90, cv * 2),
+                    "irregular": irregular}
+        return {"type": "normal_sinus_rhythm", "confidence": 0.95, "irregular": irregular}
 
     def clear(self):
         self._samples = []
