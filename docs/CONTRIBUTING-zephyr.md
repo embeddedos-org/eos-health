@@ -1,14 +1,15 @@
 # Contributing — Zephyr development environment
 
 This guide gets a new contributor from a blank machine to building and
-running eos-health firmware on the Zephyr RTOS, plus the companion web
-and mobile apps. It is the onboarding companion to the repo's
-[developer guide](./developer-guide/).
+running the Zephyr test suites in this repository, plus the companion
+web app.
 
 > **Scope note:** the firmware CMake trees are under active restructuring
 > (see issues #2 and #3). This guide covers the standard Zephyr workflow;
 > if a tree fails to configure, that is a known issue — file what you see
-> rather than working around it.
+> rather than working around it. No `firmware/<device>/` folder is a Zephyr
+> application today: none has a `CMakeLists.txt` or `prj.conf`. The Zephyr
+> projects that exist are the two ztest suites in section 3.
 
 ## 1. Host prerequisites
 
@@ -22,7 +23,7 @@ and mobile apps. It is the onboarding companion to the repo's
 | Ninja | 1.10+ | `sudo apt install ninja-build` |
 | DeviceTree compiler | 1.4.6+ | `sudo apt install device-tree-compiler` |
 | Node.js | 20 LTS | For `apps/web/` |
-| pnpm | 9.x | For `apps/web/` — `corepack enable && corepack prepare pnpm@9 --activate` |
+| pnpm | 10.4.1 | For `apps/web/` — `corepack enable` picks the version pinned in `apps/web/package.json` |
 
 Install the Zephyr host dependencies (Ubuntu):
 
@@ -40,19 +41,23 @@ Install `west` and the Zephyr SDK:
 pip install --user west
 west --version   # sanity check
 
-# SDK (adjust version to what west.yml pins; 0.16.x is current as of 2026)
+# SDK (check the version your Zephyr release needs)
 wget https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.16.9/zephyr-sdk-0.16.9_linux-x86_64.tar.xz
 tar xf zephyr-sdk-0.16.9_linux-x86_64.tar.xz
 cd zephyr-sdk-0.16.9 && ./setup.sh -t arm-zephyr-eabi -h -c && cd ..
 ```
 
-Initialize the workspace (from the repo root):
+Create a Zephyr workspace outside this repository. The repository has no
+west manifest of its own, so use upstream Zephyr. The firmware sources
+name Zephyr 3.6:
 
 ```sh
-west init -l firmware/        # local manifest: uses firmware/west.yml
+west init -m https://github.com/zephyrproject-rtos/zephyr --mr v3.6.0 ~/zephyrproject
+cd ~/zephyrproject
 west update                   # pulls Zephyr + modules (takes a few minutes)
 west zephyr-export            # registers Zephyr CMake package
 pip install --user -r zephyr/scripts/requirements.txt
+export ZEPHYR_BASE=~/zephyrproject/zephyr
 ```
 
 ## 2. Hardware
@@ -64,50 +69,35 @@ pip install --user -r zephyr/scripts/requirements.txt
 | Logic analyzer | Saleae Logic 8 or compatible, for SPI/I2C bring-up traces |
 | USB cables | One for the DK's J-Link USB, one for its USB-CDC UART |
 
-No hardware yet? Everything below also runs on `native_sim` (Zephyr's
-host-native simulator) — start there.
+You do not need hardware for the suites below: they run on `native_sim`
+(Zephyr's host-native simulator, Linux only).
 
-## 3. Hello world — build and run
+## 3. Build and run the test suites
 
-Pick the firmware app closest to what you want to hack on; the layout is
-`firmware/<device>/` (e.g. `firmware/health-band-neuro`).
+Two modules have Zephyr ztest suites:
 
-### 3a. Software-in-the-loop (`native_sim`)
+| Suite | Path |
+|---|---|
+| Data buffer | `firmware/shared/data-buffer/tests` |
+| Provisioning crypto | `firmware/shared/provisioning/tests` |
 
-```sh
-cd firmware/health-band-neuro
-west build -b native_sim -- -DCONF_FILE=prj.conf
-west build -t run        # runs the simulator on your host
-```
-
-You should see the Zephyr banner and the app's boot log on stdout.
-`Ctrl-C` stops it.
-
-### 3b. Flash to the nRF52840 DK
+From the root of this repository, with `ZEPHYR_BASE` set as above:
 
 ```sh
-# Connect the DK via the J-Link USB port, then:
-west build -b nrf52840dk/nrf52840
-west flash               # via on-board J-Link / OpenOCD
-west attach              # optional: attach a debugger
+west build -b native_sim -d build/data-buffer firmware/shared/data-buffer/tests
+west build -d build/data-buffer -t run
+
+west build -b native_sim -d build/provisioning firmware/shared/provisioning/tests
+west build -d build/provisioning -t run
 ```
 
-Serial output appears on the DK's USB-CDC port (115200 8N1):
+The suites have no `testcase.yaml`, so `west twister` does not find them.
 
-```sh
-# Linux
-picocom -b 115200 /dev/ttyACM0
-```
+The tests that need no Zephyr installation (HEALTH-BAND Neuro signal
+processing, shared constants) build with plain CMake; see
+[Quick start](../README.md#quick-start).
 
-### 3c. Running the test suite
-
-```sh
-# Host-side unit tests (no hardware)
-west test                # or: ctest --test-dir build
-
-# Zephyr's Twister for on-target / simulated runs
-west twister -T tests/ -p native_sim --device-testing --device-serial /dev/ttyACM0
-```
+There is no device image to flash yet; see [Status](../README.md#status).
 
 ## 4. Frontend apps
 
@@ -118,26 +108,18 @@ cd apps/web
 corepack enable
 pnpm install
 pnpm dev                 # dev server, default http://localhost:3000
-pnpm build               # production build (what CI checks)
+pnpm test                # Vitest suites (what CI runs)
+pnpm check               # TypeScript type check
+pnpm build               # production build
 ```
 
-### Mobile (`apps/mobile/`, Expo)
+### Mobile (`apps/mobile/`)
 
-```sh
-cd apps/mobile
-pnpm install
-pnpm expo start          # scan the QR code with Expo Go, or:
-pnpm expo start --android
-pnpm expo start --ios
-```
-
-The mobile app talks to the firmware over BLE; pair with the nRF52840 DK
-advertising the eos-health service UUID (see
-`firmware/<device>/src/ble/`).
+Specification only: there is no app source to install or run yet.
 
 ## 5. Before you open a PR
 
-- [ ] `west build` passes for your target board **and** `native_sim`.
+- [ ] The host tests pass, and the ztest suites if you touched those modules.
 - [ ] New behavior has a test under the firmware tree's `tests/`.
 - [ ] No secrets, keys, or patient data in the diff — ever. See
       [SECURITY-STANDARDS.md](../SECURITY-STANDARDS.md).
@@ -146,7 +128,7 @@ advertising the eos-health service UUID (see
 
 ## 6. Getting help
 
-- `docs/developer-guide/` — architecture and module map.
+- [`firmware/shared/README.md`](../firmware/shared/README.md) — shared firmware module map.
 - `docs/HIPAA_AND_FDA_COMPLIANCE.md` — the clinical-grade bar every change
   is held to; read before touching data paths.
 - Open an issue with the `question` label if the guide led you astray —
