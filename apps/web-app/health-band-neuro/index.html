@@ -194,9 +194,7 @@ document.getElementById('btnRecord').addEventListener('click', () => {
   btn.style.background = recording ? 'linear-gradient(135deg,#c0392b,#ff4d6d)' : '';
 });
 document.getElementById('btnExport').addEventListener('click', () => {
-  const csv = 'timestamp,hr,spo2,temp,hrv
-' + hrHistory.map((v,i)=>`${i}:00,${v},98,36.6,45`).join('
-');
+  const csv = 'timestamp,hr,spo2,temp,hrv\n' + hrHistory.map((v,i)=>`${i}:00,${v},98,36.6,45`).join('\n');
   const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
   a.download = 'healthband_export.csv'; a.click();
 });
