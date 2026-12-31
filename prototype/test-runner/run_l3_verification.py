@@ -6,7 +6,6 @@ Single-command execution of all L3 verification suites.
 
 Usage:
   python3 run_l3_verification.py --sim              # Full HIL simulation
-  python3 run_l3_verification.py --device <addr>    # Real hardware
   python3 run_l3_verification.py --suite sensor     # Single suite
   python3 run_l3_verification.py --report           # Generate report only
 
@@ -269,7 +268,8 @@ def main():
     parser = argparse.ArgumentParser(description="EoS Health L3 Verification Master Runner")
     parser.add_argument("--sim", action="store_true", default=True,
                         help="Run in HIL simulation mode (default)")
-    parser.add_argument("--device", type=str, help="BLE device address for real hardware")
+    parser.add_argument("--device", type=str,
+                        help="BLE device address for real hardware (not implemented; refused)")
     # "ble" and "reliability" are the HIL checks run below, not script suites.
     parser.add_argument("--suite", type=str,
                         choices=list(SUITES.keys()) + ["ble", "reliability", "all"],
@@ -277,9 +277,17 @@ def main():
     parser.add_argument("--report", action="store_true", help="Generate report only")
     args = parser.parse_args()
 
+    # --device only changed the banner to "Real Hardware": nothing connects
+    # to a device, the BLE checks are hard-coded and the report says HIL
+    # Simulation. Refuse it rather than print a hardware label over them.
+    if args.device is not None:
+        parser.error(
+            f"--device {args.device}: real-hardware mode is not implemented; "
+            "no suite connects to a device. Run without --device for HIL simulation.")
+
     header("EoS Health — L3 Prototype Verification Master Runner")
     info(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    info(f"Mode: {'HIL Simulation' if args.device is None else f'Real Hardware: {args.device}'}")
+    info("Mode: HIL Simulation")
     info(f"Suite: {args.suite}")
 
     start_time = time.time()
@@ -357,7 +365,10 @@ def main():
         ble_passed, ble_results = run_hil_ble_test()
         suite_results["BLE Commissioning (HIL)"] = {
             "passed": ble_passed,
-            "summary": f"{sum(1 for d in ble_results if d['passed'])}/{len(ble_results)} devices validated",
+            # The checks in run_hil_ble_test are fixed values for four
+            # simulated devices, so they are not a validation of anything.
+            "summary": (f"{sum(1 for d in ble_results if d['passed'])}/{len(ble_results)} "
+                        "simulated devices, hard-coded checks (no device contacted)"),
         }
         if not ble_passed:
             all_passed = False
