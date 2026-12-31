@@ -213,6 +213,16 @@ class BLECalibrator:
         n = (len(resp) - 1) // 2
         return [struct.unpack_from('<h', resp, 1 + i*2)[0] for i in range(n)]
 
+    # The firmware reply format for these two reads is not defined anywhere in
+    # the repository, so they raise instead of returning an invented reading.
+    async def read_glucose_current(self) -> float:
+        """Read the potentiostat current in nA."""
+        raise NotImplementedError("glucose current read-out is not implemented")
+
+    async def read_semg_amplitude(self, channel: int) -> float:
+        """Read one sEMG channel's amplitude in ADC counts."""
+        raise NotImplementedError("sEMG amplitude read-out is not implemented")
+
     async def write_calibration(self, cal_data: dict) -> bool:
         """Write calibration coefficients to device NVM."""
         # Serialize calibration data as JSON
@@ -246,12 +256,7 @@ async def calibrate_ecg(calibrator: BLECalibrator, db: CalibrationDB,
     info("This measures the input offset voltage of the instrumentation amplifier")
 
     # Read 250 samples with shorted input (should be ~0 mV)
-    try:
-        raw_samples = await calibrator.read_raw_ecg(n_samples=250)
-    except Exception:
-        # Simulate for documentation
-        import random
-        raw_samples = [int(random.gauss(15, 5)) for _ in range(250)]
+    raw_samples = await calibrator.read_raw_ecg(n_samples=250)
 
     offset_adc = statistics.mean(raw_samples)
     noise_adc = statistics.stdev(raw_samples)
@@ -307,12 +312,7 @@ async def calibrate_ppg(calibrator: BLECalibrator, db: CalibrationDB,
     dc_values = []
 
     for idx, wl in enumerate(wavelengths):
-        try:
-            samples = await calibrator.read_raw_ppg(wavelength_idx=idx, n_samples=100)
-        except Exception:
-            import random
-            # Simulate: DC values should be similar across wavelengths
-            samples = [int(random.gauss(800000 + idx*5000, 2000)) for _ in range(100)]
+        samples = await calibrator.read_raw_ppg(wavelength_idx=idx, n_samples=100)
 
         dc = statistics.mean(samples)
         dc_values.append(dc)
@@ -350,11 +350,7 @@ async def calibrate_temperature(calibrator: BLECalibrator, db: CalibrationDB,
     info(f"Reference temperature: {reference_temp_c:.1f}°C (NIST thermometer)")
     info("Place device in temperature-controlled environment for 5 minutes")
 
-    try:
-        raw_samples = await calibrator.read_raw_temp(n_samples=10)
-    except Exception:
-        import random
-        raw_samples = [int(random.gauss(2560 + 10, 3)) for _ in range(10)]
+    raw_samples = await calibrator.read_raw_temp(n_samples=10)
 
     # MAX30205 temperature register: 0.00390625°C/LSB (16-bit, 0.5°C/bit for MSB)
     raw_mean = statistics.mean(raw_samples)
@@ -396,13 +392,7 @@ async def calibrate_glucose_sensor(calibrator: BLECalibrator, db: CalibrationDB,
     for point in calibration_points:
         info(f"\n  Apply: {point['label']}")
         info("  Wait 60 seconds for equilibration...")
-        # In real hardware: read potentiostat current via BLE
-        # Simulate: ~10 nA/mM sensitivity
-        import random
-        baseline = 2.0  # nA background
-        sensitivity = 10.0  # nA/mM
-        noise = random.gauss(0, 0.5)
-        current_na = baseline + sensitivity * point["concentration_mm"] + noise
+        current_na = await calibrator.read_glucose_current()
         currents.append(current_na)
         info(f"  Measured current: {current_na:.2f} nA")
 
@@ -454,10 +444,8 @@ async def calibrate_semg(calibrator: BLECalibrator, db: CalibrationDB,
 
     channel_gains = []
     for ch in range(8):
-        # In real hardware: read raw sEMG samples, measure amplitude
-        import random
         # Expected: ~3355 ADC counts for 1 mV_pp at gain=1000, 24-bit ADC
-        amplitude_adc = random.gauss(3355, 30)  # ±1% variation
+        amplitude_adc = await calibrator.read_semg_amplitude(ch)
         gain = amplitude_adc / 3355.0
         channel_gains.append(gain)
 
@@ -502,6 +490,20 @@ def _section_passed(result) -> bool:
                if k == "passed" or k.endswith("_passed"))
 
 
+async def _measure(name: str, procedure) -> dict:
+    """Await one calibration procedure; a failed read is a failed section.
+
+    Nothing is substituted for the missing reading, so no calibration value
+    that was not measured on this unit reaches the database or the device.
+    """
+    try:
+        return await procedure
+    except Exception as e:
+        reason = str(e) or type(e).__name__
+        fail(f"{name}: not calibrated — {reason}")
+        return {"passed": False, "error": reason}
+
+
 async def run_calibration(device_type: str, address: str, serial: str,
                            full: bool = False) -> dict:
     """Run complete factory calibration for one unit."""
@@ -518,22 +520,26 @@ async def run_calibration(device_type: str, address: str, serial: str,
             calibrator = BLECalibrator(client)
 
             # Common calibrations for all devices
-            cal_results["ecg"] = await calibrate_ecg(calibrator, db, serial)
-            cal_results["temperature"] = await calibrate_temperature(calibrator, db, serial)
+            cal_results["ecg"] = await _measure("ECG", calibrate_ecg(calibrator, db, serial))
+            cal_results["temperature"] = await _measure(
+                "Temperature", calibrate_temperature(calibrator, db, serial))
 
             # Device-specific calibrations
             if device_type in ("health-ring", "health-key-ultra"):
-                cal_results["ppg"] = await calibrate_ppg(calibrator, db, serial)
+                cal_results["ppg"] = await _measure("PPG", calibrate_ppg(calibrator, db, serial))
 
             if device_type == "health-band-neuro":
-                cal_results["semg"] = await calibrate_semg(calibrator, db, serial)
+                cal_results["semg"] = await _measure("sEMG", calibrate_semg(calibrator, db, serial))
 
             if device_type == "health-lab":
-                cal_results["glucose"] = await calibrate_glucose_sensor(calibrator, db, serial)
+                cal_results["glucose"] = await _measure(
+                    "Glucose", calibrate_glucose_sensor(calibrator, db, serial))
 
             # Write calibration to device NVM
             section("Writing Calibration to Device NVM")
-            write_ok = await calibrator.write_calibration(cal_results)
+            # The write also locks the record, so an incomplete one is not sent.
+            complete = not any("error" in r for r in cal_results.values())
+            write_ok = complete and await calibrator.write_calibration(cal_results)
             if write_ok:
                 ok("Calibration written and locked to NVM")
             else:
@@ -541,18 +547,8 @@ async def run_calibration(device_type: str, address: str, serial: str,
             cal_results["nvm_write"] = write_ok
 
     except ImportError:
-        warn("bleak not installed — running in simulation mode")
-        # Simulate calibration for documentation
-        cal_results["ecg"] = {"offset_uv": 12.3, "noise_uv_rms": 0.45,
-                               "offset_passed": True, "noise_passed": True}
-        cal_results["temperature"] = {"offset_c": -0.023, "passed": True}
-        if device_type in ("health-ring", "health-key-ultra"):
-            cal_results["ppg"] = {"uniformity_passed": True}
-        if device_type == "health-band-neuro":
-            cal_results["semg"] = {"max_error_pct": 0.87, "passed": True}
-        if device_type == "health-lab":
-            cal_results["glucose"] = {"slope_na_per_mm": 10.23, "passed": True}
-        cal_results["nvm_write"] = True
+        fail("bleak not installed — no measurement taken. Install: pip install bleak")
+        cal_results["ble"] = {"passed": False, "error": "bleak not installed"}
 
     # Determine overall pass/fail
     all_passed = all(_section_passed(r) for r in cal_results.values())
