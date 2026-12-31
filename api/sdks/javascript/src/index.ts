@@ -18,4 +18,3 @@
 export { EosHealthClient } from './client';
 export * from './types';
 export * from './errors';
-export { createOAuthUrl, exchangeCode } from './oauth';
