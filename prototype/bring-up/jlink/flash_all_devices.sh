@@ -113,8 +113,10 @@ flash_softdevice() {
     fi
 
     log "Flashing SoftDevice: $sd..."
+    # The caller tolerates a missing file with "|| true", which also turns off
+    # set -e in here, so a failed write has to stop the script itself.
     nrfjprog --program "$sd_hex" -f NRF52 --sectorerase 2>&1 | \
-        tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log"
+        tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log" || error "SoftDevice flash failed"
     ok "SoftDevice flashed"
 }
 
@@ -153,7 +155,7 @@ flash_bootloader() {
 
     log "Flashing MCUboot bootloader..."
     nrfjprog --program "$bl_hex" -f NRF52 --sectoranduicrerase 2>&1 | \
-        tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log"
+        tee -a "$LOG_DIR/flash_$(date '+%Y%m%d').log" || error "Bootloader flash failed"
     ok "Bootloader flashed"
 }
 
