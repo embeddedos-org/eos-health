@@ -15,11 +15,13 @@
 #define N_SAMPLES   HBN_EEG_FRAME_SAMPLES   /* 250 */
 #define PI          3.14159265358979f
 
+/* ADS1299 at gain 24 with its 4.5 V internal reference: 2 * 4.5 V / 24 / 2^24 */
+#define ADC_UV_PER_COUNT 0.0223517f
+
 /* Generate a pure sine wave at frequency f_hz, amplitude amp_uv */
 static void gen_sine_all_channels(int32_t *buf, float f_hz, float amp_uv)
 {
-    /* Convert µV to ADC counts: 1 LSB = 0.011921 µV → counts = µV / 0.011921 */
-    float scale = amp_uv / 0.011921f;
+    float scale = amp_uv / ADC_UV_PER_COUNT;
     for (int s = 0; s < N_SAMPLES; s++) {
         float val = scale * sinf(2.0f * PI * f_hz * (float)s / FS);
         int32_t count = (int32_t)val;
@@ -34,7 +36,7 @@ static void gen_sine_all_channels(int32_t *buf, float f_hz, float amp_uv)
  * drive a single channel. */
 static void gen_sine_one_channel(int32_t *buf, float f_hz, float amp_uv)
 {
-    float scale = amp_uv / 0.011921f;
+    float scale = amp_uv / ADC_UV_PER_COUNT;
     memset(buf, 0, sizeof(int32_t) * N_SAMPLES * HBN_EEG_CHANNELS);
     for (int s = 0; s < N_SAMPLES; s++) {
         buf[s * HBN_EEG_CHANNELS] =
@@ -120,6 +122,24 @@ void test_alpha_sine_dominates_alpha_band(void)
     TEST_ASSERT_TRUE(out.beta  >= 0.0f);
     /* Alpha should be larger than gamma for a 10 Hz signal */
     TEST_ASSERT_TRUE(out.alpha >= out.gamma);
+}
+
+/* ─── Test: band power is in µV² ────────────────────────────────────────── */
+
+void test_alpha_power_is_in_microvolts_squared(void)
+{
+    int32_t buf[N_SAMPLES * HBN_EEG_CHANNELS];
+    gen_sine_one_channel(buf, 10.0f, 50.0f);
+    eeg_band_power_t out;
+    for (int i = 0; i < 5; i++) {  /* let the filters settle */
+        TEST_ASSERT_EQUAL(HBN_OK, eeg_compute_band_power(buf, N_SAMPLES, &out));
+    }
+
+    /* A 50 µV sine has a mean square of 50² / 2. The common average reference
+     * keeps 13/14 of it, and the result is averaged over the 14 channels. */
+    float n = (float)HBN_EEG_CHANNELS;
+    float expected = (50.0f * 50.0f / 2.0f) * ((n - 1.0f) / n) / n;
+    TEST_ASSERT_FLOAT_WITHIN(0.1f * expected, expected, out.alpha);
 }
 
 /* ─── Test: beta sine wave → beta power dominates ────────────────────────── */
@@ -252,6 +272,7 @@ int main(void)
     RUN_TEST(test_wrong_sample_count_returns_invalid);
     RUN_TEST(test_zero_input_gives_zero_power);
     RUN_TEST(test_alpha_sine_dominates_alpha_band);
+    RUN_TEST(test_alpha_power_is_in_microvolts_squared);
     RUN_TEST(test_beta_sine_dominates_beta_band);
     RUN_TEST(test_2hz_sine_lands_in_delta);
     RUN_TEST(test_6hz_sine_lands_in_theta);
