@@ -2,7 +2,7 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { useSimulation } from "@/hooks/useSimulation";
 import { AlertTriangle, CheckCircle, ChevronRight, FlaskConical, Wind, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -31,6 +31,9 @@ const steps: { id: Step; label: string; desc: string; duration?: number }[] = [
 
 export default function BreathTest() {
   const [step, setStep] = useState<Step>("idle");
+  // The step as of now, for startTest: it spans several renders, so the `step`
+  // it closes over is the one from before the test began.
+  const stepRef = useRef<Step>("idle");
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<TestResult | null>(null);
   const { data: devices = [] } = trpc.devices.list.useQuery();
@@ -42,8 +45,13 @@ export default function BreathTest() {
     onError: (e) => toast.error(e.message),
   });
 
-  const runStep = (stepId: Step, duration?: number) => {
+  const goToStep = (stepId: Step) => {
+    stepRef.current = stepId;
     setStep(stepId);
+  };
+
+  const runStep = (stepId: Step, duration?: number) => {
+    goToStep(stepId);
     setProgress(0);
     if (!duration) return;
     const interval = setInterval(() => {
@@ -72,7 +80,7 @@ export default function BreathTest() {
     const status = classifyBAC(bac);
     const testResult = { bac, voc, status };
     setResult(testResult);
-    setStep("result");
+    goToStep("result");
     if (activeDevice) {
       submitTest.mutate({
         deviceId: activeDevice.id,
@@ -95,27 +103,23 @@ export default function BreathTest() {
     runStep("analyzing", 3);
     // Trigger the simulation engine to produce a breath result
     sim.triggerBreathTest();
-    // Fallback: if no WS result arrives in 4s, generate locally
+    // No result within 4s (the simulation answers in 3s): say so. There is no
+    // reading to show or store.
     await new Promise(r => setTimeout(r, 4000));
-    if (step === "analyzing") {
-      const bac = Math.random() * 0.03;
-      const voc = 15 + Math.random() * 20;
-      const status = classifyBAC(bac);
-      setResult({ bac, voc, status });
-      setStep("result");
-      if (activeDevice) {
-        submitTest.mutate({
-          deviceId: activeDevice.id,
-          testType: "Both",
-          bacValue: bac,
-          vocPpm: voc,
-          result: status,
-        });
-      }
+    if (stepRef.current === "analyzing" && !unmounted.current) {
+      reset();
+      toast.error("No result received from the device. Check the connection and try again.");
     }
   };
 
-  const reset = () => { setStep("idle"); setResult(null); setProgress(0); };
+  const reset = () => { goToStep("idle"); setResult(null); setProgress(0); };
+
+  // Leaving the page abandons the test, so it must not report a timeout later.
+  const unmounted = useRef(false);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => { unmounted.current = true; };
+  }, []);
 
   const currentStepInfo = steps.find(s => s.id === step);
 
