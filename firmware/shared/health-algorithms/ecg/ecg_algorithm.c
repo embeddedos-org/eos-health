@@ -35,6 +35,9 @@
 #define ECG_DERIV_TAPS  5
 #define RR_BUFFER_SIZE  16      /* Last 16 RR intervals */
 #define AFIB_RR_MIN     8       /* Min RR intervals needed for AFib decision */
+#define ECG_LEARN_SAMPLES (2 * ECG_FS) /* Longest accepted RR: 2 s without a
+                                          QRS means the threshold is wrong */
+#define ECG_LEARN_MIN_RATIO 4.0f /* MWI max/min that separates QRS from noise */
 
 static const float lp_coeffs[ECG_LP_TAPS] = {
     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -75,6 +78,13 @@ typedef struct {
     uint32_t sample_count;
     bool     in_refractory;
     uint32_t refractory_end;
+    bool     in_qrs;         /* MWI has not yet fallen back below threshold1 */
+    float    qrs_peak;       /* Highest MWI of the current QRS */
+
+    /* MWI range since the last QRS, used to (re)learn the signal level */
+    float    learn_min;
+    float    learn_max;
+    uint32_t learn_start;
 
     /* RR interval buffer */
     uint16_t rr_buf[RR_BUFFER_SIZE];
@@ -92,7 +102,7 @@ void ecg_algorithm_init(void)
 {
     memset(&ecg, 0, sizeof(ecg));
     ecg.signal_peak  = 0.25f;
-    ecg.noise_peak   = 0.1f;
+    ecg.noise_peak   = 0.0f;  /* was reached within ~50 samples of a quiet start */
     ecg.threshold1   = ecg.noise_peak + 0.25f * (ecg.signal_peak - ecg.noise_peak);
     ecg.threshold2   = 0.5f * ecg.threshold1;
 }
@@ -138,7 +148,10 @@ void ecg_process_sample(int16_t raw_uv)
     /* ── Step 6: Adaptive threshold QRS detection ────────────── */
     bool qrs_detected = false;
 
-    if (!ecg.in_refractory && mwi > ecg.threshold1) {
+    /* The 200 ms integration window keeps the MWI high for longer than the
+     * 200 ms refractory period, so the refractory timer alone lets one QRS
+     * trigger twice. It must also have fallen below the threshold. */
+    if (!ecg.in_refractory && !ecg.in_qrs && mwi > ecg.threshold1) {
         /* QRS detected */
         qrs_detected = true;
 
@@ -156,15 +169,42 @@ void ecg_process_sample(int16_t raw_uv)
         }
         ecg.last_qrs_sample = ecg.sample_count;
 
-        /* Update adaptive signal peak */
-        ecg.signal_peak = 0.875f * ecg.signal_peak + 0.125f * mwi;
+        ecg.in_qrs   = true;
+        ecg.qrs_peak = mwi;
 
         /* 200ms refractory period */
         ecg.in_refractory = true;
         ecg.refractory_end = ecg.sample_count + (ECG_FS / 5);
     } else if (mwi < ecg.threshold1) {
-        /* Update noise peak */
-        ecg.noise_peak = 0.875f * ecg.noise_peak + 0.125f * mwi;
+        if (ecg.in_qrs) {
+            /* QRS over: update the adaptive signal peak with its maximum */
+            ecg.in_qrs = false;
+            ecg.signal_peak = 0.875f * ecg.signal_peak + 0.125f * ecg.qrs_peak;
+            ecg.learn_start = ecg.sample_count;
+        }
+        /* Update noise level. Slow (about 2 s), so that it does not follow
+         * the rising edge of a QRS and lift the threshold with it. */
+        ecg.noise_peak += (mwi - ecg.noise_peak) / ECG_LEARN_SAMPLES;
+    } else if (mwi > ecg.qrs_peak) {
+        ecg.qrs_peak = mwi;
+    }
+
+    /* No QRS for 2 s: take the signal and noise levels from the MWI range of
+     * that window, unless the window holds only noise. */
+    if (ecg.learn_start == ecg.sample_count || ecg.in_qrs) {
+        ecg.learn_min = ecg.learn_max = mwi;
+        ecg.learn_start = ecg.sample_count;
+    } else {
+        ecg.learn_min = fminf(ecg.learn_min, mwi);
+        ecg.learn_max = fmaxf(ecg.learn_max, mwi);
+        if (ecg.sample_count - ecg.learn_start >= ECG_LEARN_SAMPLES) {
+            if (ecg.learn_max > ECG_LEARN_MIN_RATIO * ecg.learn_min) {
+                ecg.signal_peak = ecg.learn_max;
+                ecg.noise_peak  = ecg.learn_min;
+            }
+            ecg.learn_min = ecg.learn_max = mwi;
+            ecg.learn_start = ecg.sample_count;
+        }
     }
 
     /* Update thresholds */
