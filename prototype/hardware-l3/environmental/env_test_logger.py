@@ -379,7 +379,9 @@ async def run_flex_fatigue_test(device_type: str, address: str, unit_serial: str
     - Visible trace crack or delamination
     """)
 
-    checkpoints = list(range(1000, n_cycles + 1, 1000))
+    # Every 1,000 cycles and always after the last one: 500 cycles would
+    # otherwise have no checkpoint, and pass without a single check.
+    checkpoints = list(range(1000, n_cycles, 1000)) + [n_cycles]
     for checkpoint in checkpoints:
         check = await ble_health_check(address, f"flex_{checkpoint}")
         checkpoint_log = {
@@ -490,6 +492,13 @@ async def async_main(args):
     sys.exit(0 if log.get("passed") else 1)
 
 
+def positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"{value} is not a positive number of cycles")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description="EoS Health Environmental Test Logger")
     parser.add_argument("--test", choices=["ip68", "drop", "thermal", "flex"],
@@ -499,7 +508,7 @@ def main():
                         default="health-ring")
     parser.add_argument("--addr", type=str, help="BLE device address")
     parser.add_argument("--serial", type=str, help="Unit serial number")
-    parser.add_argument("--cycles", type=int, default=None,
+    parser.add_argument("--cycles", type=positive_int, default=None,
                         help="Number of thermal/flex cycles "
                              "(default: 10 for thermal, 10000 for flex)")
     parser.add_argument("--report", action="store_true", help="Generate summary report")
