@@ -3,7 +3,8 @@
 EoS Health — Sensor Validation Test Suite (L3)
 ================================================
 Validates all sensor outputs against clinical reference standards.
-Runs with real hardware via BLE, or in HIL simulation mode (--sim).
+Runs in HIL simulation mode only. Real-hardware mode (--device) is not
+implemented: no test reads the device, so --device is refused.
 
 Tests covered:
   ECG:      Signal quality, SNR, heart rate accuracy, AFib detection
@@ -15,7 +16,6 @@ Tests covered:
 
 Usage:
   python3 sensor_validation_suite.py --sim              # HIL simulation
-  python3 sensor_validation_suite.py --device <addr>    # Real hardware
   python3 sensor_validation_suite.py --test ecg --sim   # Single test
 """
 
@@ -650,12 +650,23 @@ def main():
     parser = argparse.ArgumentParser(description="EoS Health Sensor Validation Suite")
     parser.add_argument("--sim", action="store_true", default=True,
                         help="Run in HIL simulation mode (default)")
-    parser.add_argument("--device", type=str, help="BLE device address for real hardware")
+    parser.add_argument("--device", type=str,
+                        help="BLE device address for real hardware (not implemented; refused)")
     parser.add_argument("--test", type=str, choices=["ecg","spo2","hba1c","glucose","semg","tens"],
                         help="Run single test only")
     args = parser.parse_args()
 
-    sim = args.device is None
+    # In hardware mode no test reads the device: ECG and SpO2 only print a
+    # message, the others have no hardware branch at all, and every test
+    # starts as passed. --device therefore reported "ALL SENSOR TESTS PASSED"
+    # and exit 0 without contacting anything. Refuse it until it is real.
+    if args.device is not None:
+        parser.error(
+            f"--device {args.device}: real-hardware mode is not implemented; "
+            "no test reads the device, so it cannot report a result. "
+            "Run without --device for HIL simulation.")
+
+    sim = True
 
     if args.test:
         test_map = {
