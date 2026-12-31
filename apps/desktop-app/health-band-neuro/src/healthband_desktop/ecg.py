@@ -34,7 +34,7 @@ class ECGProcessor:
         # Refractory period: 200ms minimum between peaks
         refractory = int(self.SAMPLE_RATE * 0.2)
         for i in range(1, len(s) - 1):
-            if s[i] > threshold and s[i] >= s[i-1] and s[i] >= s[i+1]:
+            if s[i] > threshold and s[i] > s[i-1] and s[i] >= s[i+1]:
                 if not peaks or (i - peaks[-1]) >= refractory:
                     peaks.append(i)
         self._r_peaks = peaks
