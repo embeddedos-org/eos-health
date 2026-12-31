@@ -218,13 +218,17 @@ def generate_l3_report(suite_results: dict, start_time: float) -> str:
             report += f"> **Note:** {result['note']}\n\n"
         report += "---\n\n"
 
+    hil_row = ("✅ Simulation complete | All software tests pass"
+               if passed_suites == total_suites else
+               f"⚠️ Not passed | {passed_suites}/{total_suites} suites passed")
+
     report += """## Verification Level Summary
 
 | Level | Status | Description |
 |---|---|---|
 | **L1 — Static Analysis** | ✅ Complete | 51/51 algorithm tests · 26/26 firmware files · 6 bugs fixed |
 | **L2 — Simulation** | ✅ Complete | ECG SNR 63.5 dB · SpO₂ ARMS 1.41% · Battery sizes corrected |
-| **L3 — Prototype (HIL)** | ✅ Simulation complete | All software tests pass · Hardware tests pending |
+| **L3 — Prototype (HIL)** | """ + hil_row + """ · Hardware tests pending |
 | **L3 — Prototype (HW)** | 📋 Pending | Requires physical PCBs · VNA · oscilloscope · J-Link |
 | **L4 — Clinical** | 📋 Future | IRB study · 200 subjects · medical-grade reference devices |
 
