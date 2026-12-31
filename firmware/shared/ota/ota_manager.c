@@ -68,7 +68,8 @@ extern const uint8_t eos_ota_public_key[32];
 int ota_init(uint32_t image_size, const uint8_t *sha256,
              const uint8_t *signature, ota_progress_cb_t cb)
 {
-    if (ota_ctx.state != OTA_STATE_IDLE) {
+    /* A failed session is over: the app may retry without a reboot. */
+    if (ota_ctx.state != OTA_STATE_IDLE && ota_ctx.state != OTA_STATE_ERROR) {
         LOG_ERR("OTA already in progress");
         return -EBUSY;
     }
@@ -126,6 +127,7 @@ int ota_write_chunk(uint32_t offset, const uint8_t *data,
         ota_ctx.retry_count++;
         if (ota_ctx.retry_count >= OTA_RETRY_MAX) {
             ota_ctx.state = OTA_STATE_ERROR;
+            flash_area_close(ota_ctx.fa);
             ble_notify_ota_status(OTA_STATUS_ERROR, OTA_ERR_CRC);
             return -EBADMSG;
         }
@@ -140,6 +142,7 @@ int ota_write_chunk(uint32_t offset, const uint8_t *data,
     if (rc) {
         LOG_ERR("flash_area_write failed at offset %u: %d", offset, rc);
         ota_ctx.state = OTA_STATE_ERROR;
+        flash_area_close(ota_ctx.fa);
         ble_notify_ota_status(OTA_STATUS_ERROR, OTA_ERR_FLASH);
         return rc;
     }
