@@ -86,3 +86,16 @@ file(GENERATE OUTPUT ${GEN_FILE} CONTENT "${GEN_BODY}")
 
 add_executable(test_shared_constants ${GEN_FILE})
 add_test(NAME test_shared_constants COMMAND test_shared_constants)
+
+# ─── ECG RR interval ──────────────────────────────────────────────────────────
+# The test #includes the real ecg_algorithm.c (see the test for why). That
+# file includes <zephyr/kernel.h> but uses nothing from it, so an empty
+# stand-in on the include path is enough; any future use of a kernel API will
+# fail to compile here rather than be faked.
+add_executable(test_ecg_rr_interval test_ecg_rr_interval.c)
+target_include_directories(test_ecg_rr_interval PRIVATE
+    ${SHARED_ROOT}/health-algorithms/ecg
+    ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+)
+target_link_libraries(test_ecg_rr_interval m)
+add_test(NAME test_ecg_rr_interval COMMAND test_ecg_rr_interval)

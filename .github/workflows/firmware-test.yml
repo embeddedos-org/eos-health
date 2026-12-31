@@ -42,7 +42,7 @@ jobs:
             expected_tests: 2
           - name: shared firmware constants
             source: firmware/shared/tests
-            expected_tests: 1
+            expected_tests: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
