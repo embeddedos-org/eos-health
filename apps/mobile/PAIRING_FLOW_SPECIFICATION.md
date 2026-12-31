@@ -207,7 +207,7 @@ App Launch
 **BLE scan parameters:**
 ```typescript
 BleManager.scan(
-  [EOS_SERVICE_UUID],     // Filter by EoS Health service UUID
+  [HEART_RATE_SERVICE_UUID], // 0x180D: advertised; the EoS custom service is not
   30,                      // 30 second timeout
   true,                    // Allow duplicates (for RSSI updates)
   { scanMode: ScanMode.LowLatency }
@@ -446,7 +446,7 @@ From the Devices tab:
 import { useBLEPairing } from '@/hooks/useBLEPairing';
 
 const { scan, connect, pair, status } = useBLEPairing({
-  serviceUUID: EOS_SERVICE_UUID,
+  serviceUUID: HEART_RATE_SERVICE_UUID,
   timeout: 30000,
   onDeviceFound: (device) => setFoundDevice(device),
   onPaired: (device) => navigation.navigate('FirmwareCheck', { device }),

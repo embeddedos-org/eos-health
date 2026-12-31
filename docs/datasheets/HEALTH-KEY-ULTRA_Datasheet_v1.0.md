@@ -50,7 +50,7 @@ HEALTH-KEY ULTRA is a USB-C pendant health monitor that delivers clinical-grade 
 | Typical range (open air) | 100 m |
 | Antenna | Molex 2137600100 chip antenna |
 | Security | LE Secure Connections (LESC), AES-128-CCM |
-| BLE services | EoS Health GATT (UUID: EOS1), Battery (0x180F), Device Info (0x180A) |
+| BLE services | EoS Health GATT (UUID: ea500001-1234-5678-9abc-def012345678), Battery (0x180F), Device Info (0x180A) |
 
 ---
 
