@@ -152,10 +152,13 @@ void tens_run_session(const tens_command_t *cmd)
         }
 
         /* Biphasic pulse: positive phase then negative phase */
+        /* Sleep between phases. Busy-waiting here kept the CPU for the whole
+         * session, so the lower-priority algorithm thread never ran and the
+         * watchdog reset the device after its 60 s limit. */
         tens_pulse(cmd->intensity_ma, pulse_width_us, true);
-        k_busy_wait(period_us / 2 - pulse_width_us - 10);
+        k_sleep(K_USEC(period_us / 2 - pulse_width_us - 10));
         tens_pulse(cmd->intensity_ma, pulse_width_us, false);
-        k_busy_wait(period_us / 2 - pulse_width_us - 10);
+        k_sleep(K_USEC(period_us / 2 - pulse_width_us - 10));
 
         tens.elapsed_s = (uint32_t)((k_uptime_get() - session_start) / 1000);
     }
