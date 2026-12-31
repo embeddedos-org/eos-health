@@ -289,6 +289,9 @@ paths:
     get:
       tags: [ECG]
       summary: Download raw ECG waveform for a specific recording
+      security:
+        - BearerAuth: [read:health, read:ecg_waveform]
+        - OAuth2: [read:health, read:ecg_waveform]
       parameters:
         - name: recording_id
           in: path
@@ -507,6 +510,9 @@ paths:
     post:
       tags: [Webhooks]
       summary: Register a new webhook
+      security:
+        - BearerAuth: [write:webhooks]
+        - OAuth2: [write:webhooks]
       requestBody:
         required: true
         content:
@@ -525,6 +531,9 @@ paths:
     delete:
       tags: [Webhooks]
       summary: Delete a webhook
+      security:
+        - BearerAuth: [write:webhooks]
+        - OAuth2: [write:webhooks]
       parameters:
         - name: webhook_id
           in: path
