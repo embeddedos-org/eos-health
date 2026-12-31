@@ -26,6 +26,8 @@ async function connectDevice() {
     updateStatus({ deviceConnected: true });
     document.getElementById("battery").textContent = res.battery;
     showToast(`Connected: ${res.deviceId} (FW ${res.firmware})`);
+  } else {
+    showToast("Could not connect to a device", false);
   }
 }
 
@@ -82,19 +84,21 @@ function updateVitals() {
 
 async function syncDevice() {
   const res = await chrome.runtime.sendMessage({ action: "connectDevice" });
-  if (res) {
+  if (res && res.connected) {
     document.getElementById("battery").textContent = res.battery || "--";
     showToast("Device synced successfully");
+  } else {
+    showToast("Sync failed: no device connected", false);
   }
 }
 
-function showToast(msg) {
+function showToast(msg, ok = true) {
   const t = document.getElementById("authResult");
   t.textContent = msg;
   t.style.display = "block";
-  t.style.background = "#064e3b";
-  t.style.borderColor = "#22c55e";
-  t.style.color = "#86efac";
+  t.style.background = ok ? "#064e3b" : "#450a0a";
+  t.style.borderColor = ok ? "#22c55e" : "#ef4444";
+  t.style.color = ok ? "#86efac" : "#fca5a5";
   setTimeout(() => { t.style.display = "none"; }, 2500);
 }
 

@@ -58,9 +58,10 @@ async function generateTOTP(secret) {
 }
 
 async function connectHealthKeyDevice() {
-  deviceConnected = true;
-  chrome.storage.local.set({ deviceConnected: true, lastSync: new Date().toISOString() });
-  return { connected: true, deviceId: "HK-ULTA-001", firmware: "1.4.0", battery: 87 };
+  // No BLE or USB link exists yet, so there is no device to report.
+  deviceConnected = false;
+  chrome.storage.local.set({ deviceConnected: false });
+  return { connected: false, error: "Device connection is not implemented" };
 }
 
 chrome.alarms.create("syncDevice", { periodInMinutes: 5 });
