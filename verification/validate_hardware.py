@@ -120,20 +120,21 @@ def validate_kicad_schematic(device_dir: Path, device_name: str):
                     f"{has_decoupling} decoupling capacitors found" if has_decoupling >= 3
                     else f"Only {has_decoupling} decoupling caps — need ≥3 per power domain")
 
-        # Device-specific checks
-        if 'health-ring' in str(device_dir):
+        # Device-specific checks. Match the device folder's own name: the
+        # full path also holds the checkout's parent folders.
+        if 'health-ring' in device_dir.name:
             has_nfc = 'NFC' in text or 'WCT' in text or 'BQ51' in text or 'wireless' in text.lower()
             check_issue("PASS" if has_nfc else "WARN", device_name, "SCH-NFC",
                         "NFC/wireless charging IC found" if has_nfc
                         else "No wireless charging IC found (required for sealed ring)")
 
-        if 'health-lab' in str(device_dir):
+        if 'health-lab' in device_dir.name:
             has_afe = 'LMP91000' in text or 'AFE4900' in text or 'potentiostat' in text.lower()
             check_issue("PASS" if has_afe else "WARN", device_name, "SCH-AFE",
                         "Biosensor AFE found" if has_afe
                         else "No biosensor AFE found (required for electrochemical sensing)")
 
-        if 'health-band' in str(device_dir):
+        if 'health-band' in device_dir.name:
             has_emg = 'ADS1299' in text or 'INA333' in text or 'sEMG' in text or 'EMG' in text
             check_issue("PASS" if has_emg else "WARN", device_name, "SCH-EMG",
                         "sEMG front-end found" if has_emg else "No sEMG front-end found")
