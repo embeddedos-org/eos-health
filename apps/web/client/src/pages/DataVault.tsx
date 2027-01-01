@@ -182,7 +182,7 @@ export default function DataVault() {
             <FileArchive size={40} style={{ color: "rgba(255,255,255,0.1)" }} />
             <div className="text-center">
               <p className="text-sm font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>
-                {search || filterType !== "all" ? "No files match your filters" : "Vault is empty"}
+                {search || filterType !== "all" || filterDevice !== "all" ? "No files match your filters" : "Vault is empty"}
               </p>
               <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>
                 Health data recorded by your device will appear here
