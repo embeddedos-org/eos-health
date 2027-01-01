@@ -66,12 +66,13 @@ export default function ECGViewer() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const sim = useSimulation();
-  const { data: sessions = [] } = trpc.ecg.getSessions.useQuery({ limit: 10 });
+  const { data: sessions = [], refetch } = trpc.ecg.getSessions.useQuery({ limit: 10 });
   const { data: devices = [] } = trpc.devices.list.useQuery();
   const activeDevice = devices.find(d => d.isConnected) ?? devices[0];
 
   const saveSession = trpc.ecg.saveSession.useMutation({
-    onSuccess: () => toast.success("ECG session saved"),
+    // Refresh Recent Sessions, as BreathTest and TENSControl do after a save.
+    onSuccess: () => { toast.success("ECG session saved"); refetch(); },
     onError: (e) => toast.error(e.message),
   });
 
