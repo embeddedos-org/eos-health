@@ -51,7 +51,7 @@ const devicesRouter = router({
       name: z.string().min(1).max(128).optional(),
       connectionType: z.enum(["BLE", "USB-C", "Wi-Fi"]).optional(),
       isConnected: z.boolean().optional(),
-      batteryLevel: z.number().min(0).max(100).optional(),
+      batteryLevel: z.number().int().min(0).max(100).optional(),
       firmwareVersion: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -77,11 +77,12 @@ const healthDataRouter = router({
   addReading: protectedProcedure
     .input(z.object({
       deviceId: z.number(),
-      heartRate: z.number().optional(),
+      // heartRate, steps and sleepMinutes are int columns; spo2, bac and temperature are float.
+      heartRate: z.number().int().optional(),
       spo2: z.number().optional(),
       bac: z.number().optional(),
-      steps: z.number().optional(),
-      sleepMinutes: z.number().optional(),
+      steps: z.number().int().min(0).optional(),
+      sleepMinutes: z.number().int().min(0).optional(),
       temperature: z.number().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -115,8 +116,8 @@ const ecgRouter = router({
   saveSession: protectedProcedure
     .input(z.object({
       deviceId: z.number(),
-      durationSeconds: z.number(),
-      anomalyCount: z.number().default(0),
+      durationSeconds: z.number().int().min(0),
+      anomalyCount: z.number().int().min(0).default(0),
       hasAfib: z.boolean().default(false),
       hasBradycardia: z.boolean().default(false),
       hasTachycardia: z.boolean().default(false),
@@ -198,7 +199,7 @@ const semgRouter = router({
     .input(z.object({
       deviceId: z.number(),
       label: z.string().min(1).max(64),
-      sampleCount: z.number().default(0),
+      sampleCount: z.number().int().min(0).default(0),
     }))
     .mutation(async ({ ctx, input }) => {
       await createSemgGesture({ ...input, userId: ctx.user.id });
@@ -213,7 +214,7 @@ const semgRouter = router({
     .input(z.object({
       id: z.number(),
       label: z.string().optional(),
-      sampleCount: z.number().optional(),
+      sampleCount: z.number().int().min(0).optional(),
       accuracy: z.number().optional(),
       isActive: z.boolean().optional(),
     }))
