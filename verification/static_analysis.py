@@ -98,7 +98,10 @@ def analyze_file(filepath: Path) -> int:
 
         # ── Rule 3: Integer overflow ───────────────────────────────────────
         # Multiplying two potentially large values into smaller type
-        if re.search(r'\buint8_t\b.*\*.*\buint8_t\b', code):
+        # Drop pointer declarators and casts ("uint8_t *p", "(uint8_t *)"),
+        # whose '*' is not a multiplication.
+        no_ptr = re.sub(r'\buint8_t\s*\*', 'uint8_t ', code)
+        if re.search(r'\buint8_t\b.*\*.*\buint8_t\b', no_ptr):
             add_issue("WARN", fname, i, "INT-001",
                       "uint8_t * uint8_t may overflow — cast to uint16_t first")
             issue_count += 1
