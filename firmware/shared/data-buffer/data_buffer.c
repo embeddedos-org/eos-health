@@ -175,6 +175,18 @@ int data_buffer_sync_start(data_buffer_sync_cb_t cb)
         flash_area_read(buf_state.fa, off, hdr, RECORD_HEADER_SIZE);
 
         uint16_t data_len = hdr[2] | ((uint16_t)hdr[3] << 8);
+        if (data_len > RECORD_MAX_DATA) {
+            /* data_buffer_write() never stores a record this long, so the
+             * header is corrupt. Its data must not be read into record_data,
+             * and the next record starts at an offset only this length
+             * gives, so the rest of the ring cannot be walked. Discard it:
+             * left in place, it would stop every later sync at this record. */
+            LOG_ERR("Corrupt record at offset %u (length %u): discarding %u unsynced records",
+                    off, data_len, buf_state.record_count - synced);
+            data_buffer_clear();
+            buf_state.overflow = true;
+            return -EIO;
+        }
         uint16_t total    = RECORD_HEADER_SIZE + data_len + 2;
 
         /* Read data */
@@ -233,7 +245,8 @@ void data_buffer_clear(void)
  * decrements record_count/bytes_used), and persists the header.
  *
  * Returns 0 if a record was dropped, -ENOBUFS if every buffered record is
- * critical (nothing safe to drop).
+ * critical (nothing safe to drop) or the scan reaches a corrupt record before
+ * a non-critical one.
  */
 static int data_buffer_drop_oldest_noncritical(void)
 {
@@ -244,6 +257,14 @@ static int data_buffer_drop_oldest_noncritical(void)
         flash_area_read(buf_state.fa, off, hdr, RECORD_HEADER_SIZE);
 
         uint16_t data_len = hdr[2] | ((uint16_t)hdr[3] << 8);
+        if (data_len > RECORD_MAX_DATA) {
+            /* A corrupt header, as in data_buffer_sync_start(). Its length
+             * can neither skip this record nor be taken off bytes_used, so
+             * drop nothing; the next sync discards the corrupt part. */
+            LOG_ERR("Corrupt record at offset %u (length %u): nothing dropped",
+                    off, data_len);
+            return -ENOBUFS;
+        }
         uint16_t total    = RECORD_HEADER_SIZE + data_len + 2; /* +2 CRC16 */
 
         if (!(hdr[1] & DATA_FLAG_CRITICAL)) {
