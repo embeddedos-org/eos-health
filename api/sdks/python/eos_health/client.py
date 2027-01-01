@@ -234,7 +234,9 @@ class EosHealthClient:
                 err = response.json()
             except (ValueError, RuntimeError):
                 raise EosHealthError(f"API error {response.status_code}")
-            raise EosHealthError(f"API error {response.status_code}: {err.get('message', '')}")
+            # The body may be valid JSON that is not an object (null, a list, a string).
+            message = err.get("message", "") if isinstance(err, dict) else ""
+            raise EosHealthError(f"API error {response.status_code}: {message}")
 
     def _get(self, path: str, params: dict):
         if not HAS_REQUESTS:
