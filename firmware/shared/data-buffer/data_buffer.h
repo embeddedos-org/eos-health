@@ -41,6 +41,12 @@ typedef struct __attribute__((packed)) {
     uint8_t  _pad[12];
 } data_buf_header_t;
 
+/* This struct is the header as stored at offset 0 of the partition, and
+ * records start right after it. A change of its size moves every record, so
+ * it needs a new DATA_BUF_MAGIC (see data_buffer.c). */
+_Static_assert(sizeof(data_buf_header_t) == 32,
+               "data_buf_header_t is the on-flash header and must stay 32 bytes");
+
 /**
  * @brief Callback for sync — called once per record.
  * @return 0 on success, -EAGAIN if BLE congested (pause sync)

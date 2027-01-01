@@ -78,7 +78,12 @@ message(STATUS "shared constants guard: ${CONST_INDEX} hex macros from ${SCANNED
 # Custom Service UUIDs) and 0001 is the record version.
 string(APPEND GEN_BODY "_Static_assert(PROV_MAGIC == 0xEA500001U, \"PROV_MAGIC changed value\");\n")
 string(APPEND GEN_BODY "_Static_assert(CRASH_LOG_MAGIC == 0xEA5C0DE1U, \"CRASH_LOG_MAGIC changed value\");\n")
-string(APPEND GEN_BODY "_Static_assert(DATA_BUF_MAGIC == 0xDA7AB0FFU, \"DATA_BUF_MAGIC changed value\");\n\n")
+# DATA_BUF_MAGIC names the on-flash layout of the data buffer. 0xDA7AB0FF was
+# layout 1, whose 16-byte header reserve was smaller than its 32-byte header
+# (#121); layout 2 is 0xDA7AB002. The layout-1 value stays pinned too, because
+# data_buffer_init() recognises it to discard an old partition.
+string(APPEND GEN_BODY "_Static_assert(DATA_BUF_MAGIC == 0xDA7AB002U, \"DATA_BUF_MAGIC changed value\");\n")
+string(APPEND GEN_BODY "_Static_assert(DATA_BUF_MAGIC_LAYOUT_1 == 0xDA7AB0FFU, \"DATA_BUF_MAGIC_LAYOUT_1 changed value\");\n\n")
 string(APPEND GEN_BODY "int main(void) { return 0; }\n")
 
 set(GEN_FILE ${CMAKE_CURRENT_BINARY_DIR}/test_shared_constants.c)
