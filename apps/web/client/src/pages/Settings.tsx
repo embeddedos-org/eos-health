@@ -147,12 +147,23 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
   );
 }
 
+/** Whether a paired device is connected over the given link, as the Devices page shows it. */
+function LinkStatus({ connected }: { connected: boolean }) {
+  return (
+    <span className="text-xs font-semibold" style={{ color: connected ? "#00E5CC" : "rgba(255,255,255,0.3)" }}>
+      {connected ? "Connected" : "Not connected"}
+    </span>
+  );
+}
+
 export default function Settings() {
   const { user, logout } = useAuth();
   const { data: devices = [] } = trpc.devices.list.useQuery();
   const [notifications, setNotifications] = useState(true);
   const [autoSync, setAutoSync] = useState(true);
   const [bleAlways, setBleAlways] = useState(true);
+  const linkedOver = (type: "Wi-Fi" | "USB-C") =>
+    (devices as any[]).some((d: any) => d.isConnected && d.connectionType === type);
 
   return (
 
@@ -207,10 +218,10 @@ export default function Settings() {
               <Toggle checked={bleAlways} onChange={setBleAlways} />
             </SettingsRow>
             <SettingsRow icon={Wifi} label="Wi-Fi Sync" desc="802.11n — sync when on home network" color="#00E5CC">
-              <span className="text-xs font-semibold" style={{ color: "#00E5CC" }}>Connected</span>
+              <LinkStatus connected={linkedOver("Wi-Fi")} />
             </SettingsRow>
             <SettingsRow icon={Battery} label="USB-C Wired" desc="Direct connection via USB-C Male plug" color="#F59E0B">
-              <span className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.3)" }}>Not connected</span>
+              <LinkStatus connected={linkedOver("USB-C")} />
             </SettingsRow>
           </div>
         </div>
