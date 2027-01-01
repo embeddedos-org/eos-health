@@ -60,8 +60,13 @@ function LiveStatusBar() {
     ws.onmessage = (e) => {
       try {
         const d = JSON.parse(e.data);
-        if (d.type === "vitals") { setHr(d.hr); setBattery(d.battery ?? 82); }
-        if (d.type === "health" && d.deviceType) setDeviceName(d.deviceType);
+        // The server sends no "vitals" message; heart rate, battery and
+        // device name arrive in { type: "health", payload: { ... } }.
+        if (d.type === "health" && d.payload) {
+          setHr(d.payload.heartRate);
+          setBattery(d.payload.battery);
+          setDeviceName(d.payload.deviceType);
+        }
       } catch {}
     };
     return () => ws.close();
