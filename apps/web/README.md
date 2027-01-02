@@ -93,7 +93,7 @@ Files in `client/public` are available at the root of your site—reference them
 
 Available pre-defined system envs:
 - `DATABASE_URL`: MySQL/TiDB connection string
-- `JWT_SECRET`: Session cookie signing secret
+- `JWT_SECRET`: Session cookie signing secret. Required, at least 32 bytes. The server refuses to start without it.
 - `VITE_APP_ID`: Manus OAuth application ID
 - `OAUTH_SERVER_URL`: Manus OAuth backend base URL
 - `VITE_OAUTH_PORTAL_URL`: Manus login portal URL (frontend)
