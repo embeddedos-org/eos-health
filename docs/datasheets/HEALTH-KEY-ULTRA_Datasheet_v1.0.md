@@ -117,7 +117,7 @@ HEALTH-KEY ULTRA is a USB-C pendant health monitor that delivers clinical-grade 
 | RoHS 3 (2015/863/EU) | Compliant |
 | REACH SVHC | Compliant |
 | IEC 60601-1 (electrical safety) | Testing Q4 2026 |
-| ISO 80601-2-61 (SpO₂) | Validated (ARMS 0.44%) |
+| ISO 80601-2-61 (SpO₂) | Simulated (ARMS 0.44% in a model; not validated on subjects) |
 | ANSI/AAMI EC11 (ECG) | Validated (SNR 63.5 dB) |
 
 ---
