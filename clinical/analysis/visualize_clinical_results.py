@@ -170,26 +170,14 @@ def clarke_zone(ref, meas):
     pct  = diff / ref * 100 if ref != 0 else 0
     if abs(pct) <= 20:
         return "A"
-    if ref < 70:
-        if meas <= 70:
-            return "B"
-        if meas > 70 and meas <= 180:
-            return "C" if meas > ref + 20 else "B"
+    # Zones E, D and C as in clinical_analysis_pipeline.clarke_error_grid.
+    if (ref >= 180 and meas <= 70) or (ref <= 70 and meas >= 180):
+        return "E"
+    if (ref >= 240 and 70 < meas < 180) or (ref <= 70 and 70 < meas <= 180):
+        return "D"
+    if (70 <= ref <= 290 and meas >= ref + 110) or \
+       (130 <= ref <= 180 and meas <= (7 / 5) * ref - 182):
         return "C"
-    if ref >= 70 and ref <= 180:
-        if meas < 70:
-            return "C"
-        if meas > 180:
-            return "C"
-        return "B"
-    if ref > 180:
-        if meas < 70:
-            return "E"
-        if meas < 130:
-            return "D"
-        if meas > ref * 1.20:
-            return "C"
-        return "B"
     return "B"
 
 def plot_clarke():
