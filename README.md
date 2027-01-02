@@ -172,6 +172,7 @@ eos-health/
 | Topic | Location |
 |---|---|
 | Documentation index | [docs/README.md](docs/README.md) |
+| Architecture documents (organisation standard set) | [docs/architecture/README.md](docs/architecture/README.md) |
 | Wiki snapshot | [docs/wiki/Home.md](docs/wiki/Home.md), [Getting started](docs/wiki/Getting-Started.md) |
 | Zephyr development setup | [docs/CONTRIBUTING-zephyr.md](docs/CONTRIBUTING-zephyr.md) |
 | Device READMEs | [HEALTH-KEY ULTRA](devices/health-key-ultra/README.md), [HEALTH-BAND Neuro](devices/health-band-neuro/README.md), [HEALTH-RING](devices/health-ring/README.md), [HEALTH-LAB](devices/health-lab/README.md) |
@@ -194,6 +195,15 @@ eos-health/
 | HEALTH-LAB | Docket EOS-2026-004 | Provisional drafted; not yet filed per [PATENT_STATUS.md](devices/health-lab/PATENT_STATUS.md) | — |
 
 Inventor: Srikanth Patchava, with affiliation to the EmbeddedOS (EoS) Research Foundation. Filing details: [devices/health-key-ultra/PATENT_STATUS.md](devices/health-key-ultra/PATENT_STATUS.md), [devices/health-band-neuro/PATENT_STATUS.md](devices/health-band-neuro/PATENT_STATUS.md), and [patent/](patent/).
+
+---
+
+## Organisation design
+
+- Package: https://github.com/embeddedos-org/.github/tree/master/docs/ecosystem (the adoption edition is on branch `docs/ecosystem-v10-2-1`)
+- Architecture documents: [docs/architecture/README.md](docs/architecture/README.md)
+- Adoption issue: [eos-health#106](https://github.com/embeddedos-org/eos-health/issues/106)
+- Backlog issues: [EI16 (claims and evidence cleanup)](https://github.com/embeddedos-org/.github/issues/57), [EI18 (evidence store and CI hygiene)](https://github.com/embeddedos-org/.github/issues/58)
 
 ---
 

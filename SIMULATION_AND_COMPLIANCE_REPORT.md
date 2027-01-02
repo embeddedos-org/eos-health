@@ -1,5 +1,5 @@
 # EoS Health — Master Simulation & Compliance Readiness Report
-**Version:** 2.0 | **Date:** 2026-06-02 | **Status:** PRODUCTION READY (Simulation)
+**Version:** 2.0 | **Date:** 2026-06-02 | **Status:** Simulation results only; not production ready
 
 ---
 
