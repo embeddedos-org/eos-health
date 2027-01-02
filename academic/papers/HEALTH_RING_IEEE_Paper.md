@@ -87,7 +87,7 @@ The PPTT model achieves MAE = 4.2 mmHg for systolic blood pressure (SBP) and 3.1
 | SBP MAE | 4.2 mmHg | ≤ 5 mmHg (AAMI SP10) | ✅ PASS |
 | ECG SNR | 58.3 dB | ≥ 40 dB (AHA/AAMI EC11) | ✅ PASS |
 | AFib AUC | 0.998 | ≥ 0.97 (FDA) | ✅ PASS |
-| SpO₂ ARMS | 0.9% | ≤ 2.0% (ISO 80601-2-61) | ✅ PASS |
+| SpO₂ ARMS | Not measured (no ring SpO₂ data in the repository) | ≤ 2.0% (ISO 80601-2-61) | Not validated |
 | Battery life | 7.6 days | ≥ 7 days | ✅ PASS |
 | Ring profile | 2.8 mm | ≤ 3.0 mm | ✅ PASS |
 
